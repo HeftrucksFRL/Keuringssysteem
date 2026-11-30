@@ -16,7 +16,8 @@ export type MachineType =
   | "palletwagen_stapelaar"
   | "shovel"
   | "verreiker"
-  | "stellingmateriaal";
+  | "stellingmateriaal"
+  | "overig";
 
 export type FieldType = "text" | "textarea" | "date" | "number" | "email";
 

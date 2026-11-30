@@ -9,7 +9,8 @@ export const machineTypeOptions: { value: MachineType; label: string }[] = [
   { value: "palletwagen_stapelaar", label: "Palletwagen / stapelaar" },
   { value: "shovel", label: "Shovel" },
   { value: "verreiker", label: "Verreiker" },
-  { value: "stellingmateriaal", label: "Stellingmateriaal" }
+  { value: "stellingmateriaal", label: "Stellingmateriaal" },
+  { value: "overig", label: "Overig" }
 ];
 
 type MachineTypeFieldsProps = {

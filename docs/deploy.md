@@ -49,3 +49,7 @@
 2. Maak 1 testmachine aan
 3. Rond 1 keuring volledig af
 4. Controleer of keurnummer, documenten, mail en planning allemaal kloppen
+
+## Machinesoort Overig
+
+Voer bij een bestaande database `supabase/machine-type-overig.sql` uit voordat de appversie met deze machinesoort wordt gebruikt. Bij een nieuwe database is de waarde al opgenomen in `schema.sql`. Overig gebruikt algemene machinevelden en heeft geen eigen keuringschecklist.

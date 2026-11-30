@@ -8,7 +8,8 @@ create type public.machine_type as enum (
   'palletwagen_stapelaar',
   'shovel',
   'verreiker',
-  'stellingmateriaal'
+  'stellingmateriaal',
+  'overig'
 );
 
 create type public.inspection_status as enum (

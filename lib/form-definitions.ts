@@ -53,6 +53,23 @@ function withHourReading(
 
 const baseFormDefinitions: FormDefinition[] = [
   {
+    type: "overig",
+    title: "Overig",
+    machineLabel: "Materieel",
+    machineFields: withHourReading("overig", [
+      ...commonCustomerFields,
+      { key: "brand", label: "Merk" },
+      { key: "model", label: "Type" },
+      { key: "build_year", label: "Bouwjaar", type: "number" },
+      { key: "internal_number", label: "Intern nummer" },
+      { key: "serial_number", label: "Serienummer" },
+      { key: "inspection_date", label: "Keuringsdatum", type: "date" }
+    ]),
+    checklistOptions: ["goed", "aandacht", "afkeur", "nvt"],
+    sections: [],
+    conclusionLabels: []
+  },
+  {
     type: "verreiker",
     title: "Verreiker",
     machineLabel: "Verreiker",
@@ -1074,5 +1091,5 @@ export const formDefinitions: FormDefinition[] = baseFormDefinitions.map((defini
 }));
 
 export function getFormDefinition(type: FormDefinition["type"]) {
-  return formDefinitions.find((definition) => definition.type === type) ?? formDefinitions[0];
+  return formDefinitions.find((definition) => definition.type === type) ?? formDefinitions.find((definition) => definition.type === "verreiker")!;
 }

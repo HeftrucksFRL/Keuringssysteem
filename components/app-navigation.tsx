@@ -26,7 +26,7 @@ const links: NavLink[] = [
 ];
 const groups = [
   { label: "Planning", icon: FolderKanban, hrefs: ["/planning", "/planning/werkplaats", "/planning/transport"] },
-  { label: "Werk & dossiers", icon: Wrench, hrefs: ["/werkbonnen", "/keuringen", "/verhuur", "/werkplaats/bestellingen"] },
+  { label: "Keuringen & service", icon: Wrench, hrefs: ["/werkbonnen", "/keuringen", "/verhuur", "/werkplaats/bestellingen"] },
   { label: "Relaties & materieel", icon: Users, hrefs: ["/klanten", "/machines"] }
 ];
 function isActive(path: string, href: string) {

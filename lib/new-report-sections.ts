@@ -16,5 +16,6 @@ export const newReportSections: Record<MachineType, ChecklistSectionDefinition[]
   palletwagen_stapelaar: palletwagenStapelaarSections,
   shovel: shovelSections,
   stellingmateriaal: stellingmateriaalSections,
-  verreiker: verreikerSections
+  verreiker: verreikerSections,
+  overig: []
 };
