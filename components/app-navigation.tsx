@@ -25,8 +25,8 @@ const links: NavLink[] = [
   { href: "/frello", label: "Frellobord", icon: FolderKanban }
 ];
 const groups = [
-  { label: "Planning", icon: FolderKanban, hrefs: ["/planning", "/planning/werkplaats", "/planning/transport"] },
-  { label: "Keuringen & service", icon: Wrench, hrefs: ["/werkbonnen", "/keuringen", "/verhuur", "/werkplaats/bestellingen"] },
+  { label: "Keuringen", icon: FilePenLine, hrefs: ["/keuringen", "/planning"] },
+  { label: "Werkplaats", icon: Wrench, hrefs: ["/werkbonnen", "/planning/werkplaats", "/planning/transport", "/werkplaats/bestellingen"] },
   { label: "Relaties & materieel", icon: Users, hrefs: ["/klanten", "/machines"] }
 ];
 function isActive(path: string, href: string) {
@@ -70,7 +70,7 @@ export function AppNavigation({ variant = "desktop", workshopOnly = false }: { v
           <div className="app-subnav">{group.hrefs.map(href => renderLink(links.find(l => l.href === href)!, true))}</div>
         </details>;
       })}
-      {links.filter(l => l.href === "/agenda" || l.href === "/frello").map(l => renderLink(l))}
+      {links.filter(l => l.href === "/verhuur" || l.href === "/agenda" || l.href === "/frello").map(l => renderLink(l))}
     </>}
   </nav>;
 }

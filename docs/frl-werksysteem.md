@@ -3,8 +3,9 @@
 ## Dagelijkse indeling
 
 - **Dashboard**: directe ingangen en meldingen.
-- **Planning**: Keuringsplanning, Werkplaatsplanning en Transportplanning.
-- **Werk & dossiers**: Werkbonnen, Keuringen, Verhuur en Onderdelen & gereedschap.
+- **Keuringen**: Keuringen en Keuringsplanning.
+- **Werkplaats**: Werkbonnen, Werkplaatsplanning, Transportplanning en Onderdelen & gereedschap.
+- **Verhuur**: directe ingang naar het verhuuroverzicht.
 - **Relaties & materieel**: Klanten en Machines, de gezamenlijke basisgegevens.
 - **Agenda**: keuringsreminders, geplande keuringen, verhuurmomenten, eigen afspraken en de bestaande alleen-lezen cursusfeed.
 - **Frellobord**: vrije taken en opvolging op het bestaande Frello-bord.
@@ -12,8 +13,8 @@
 Agenda blijft het gezamenlijke kalenderoverzicht, inclusief keuringsreminders.
 Keuringsplanning bevat daarnaast de gerichte planning van keuringen en keuringsroutes. Verhuur wordt
 beheerd vanuit het eigen dossieroverzicht. Werkplaatsagenda en Monteursagenda
-heten voortaan consequent Werkplaatsplanning. De dubbele hoofdmenu-ingang
-Werkplaats is verwijderd; de oude URL blijft werken, ook voor de tablet.
+heten voortaan consequent Werkplaatsplanning. De planningen staan bij hun eigen onderdeel; de losse hoofdknop Planning vervalt.
+De oude werkplaats-URL blijft werken, ook voor de tablet.
 Oude/nieuwe keuringsagenda verwijzen met behoud van filters naar Keuringsplanning.
 Een keuring inplannen en een nieuwe keuring uitvoeren zijn afzonderlijke acties.
 
