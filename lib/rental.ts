@@ -25,3 +25,7 @@ export function rentalPeriodsOverlap(a:{startDate:string;endDate:string},b:{star
 }
 
 export function rentalPurpose(rental:{transport?:{purpose?:'verhuur'|'overbrugging'}}){return rental.transport?.purpose==='overbrugging'?'Overbrugging':'Verhuur';}
+
+export function rentalUsageDetails(rental:{transport?:{address?:string}},customer:{companyName?:string;address?:string;city?:string}|null|undefined,machine:{brand?:string;model?:string;internalNumber?:string;machineNumber?:string;serialNumber?:string}|null|undefined){
+ return {name:machine?.brand?.trim()||'Niet ingevuld',type:machine?.model?.trim()||'Niet ingevuld',internalNumber:machine?.internalNumber?.trim()||'Niet ingevuld',serialNumber:machine?.serialNumber?.trim()||'Niet ingevuld',customer:customer?.companyName?.trim()||'Klant niet beschikbaar',location:rental.transport?.address?.trim()||[customer?.address?.trim(),customer?.city?.trim()].filter(Boolean).join(', ')||'Locatie niet ingevuld'};
+}

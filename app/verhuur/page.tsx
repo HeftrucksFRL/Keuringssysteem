@@ -1,12 +1,15 @@
 import { rentalPhase, rentalEndLabel, rentalPurpose } from "@/lib/rental";
 import Link from "next/link";
 import {RentalForm,RentalCompletionForm,RentalDetailsForm} from "@/components/rental-form";
+import {RentalUsageOverview} from '@/components/rental-usage-overview';
 import { RentalStockList } from "@/components/rental-stock-list";
 import {
   getCustomerDisplayName,
   getRentalStockMachines,
   getRentals,
   getVisibleCustomers,
+  getMachineSummaries,
+  getCustomerSummaries,
   stockOwnerLabel
 } from "@/lib/inspection-service";
 import { formatDisplayDate } from "@/lib/utils";
@@ -95,8 +98,9 @@ export default async function RentalsPage({
     getRentalStockMachines()
   ]);
 
-  const machineById = new Map(stockMachines.map((machine) => [machine.id, machine]));
-  const customerById = new Map(customers.map((customer) => [customer.id, customer]));
+  const [rentedMachines,rentalCustomers]=await Promise.all([getMachineSummaries({ids:[...new Set(rentals.map(r=>r.machineId))],includeArchived:true}),getCustomerSummaries({ids:[...new Set(rentals.map(r=>r.customerId))]})]);
+  const machineById = new Map([...stockMachines,...rentedMachines].map((machine) => [machine.id, machine]));
+  const customerById = new Map([...customers,...rentalCustomers].map((customer) => [customer.id, customer]));
 
   const selectedRentals=rentals.filter(r=>!query?.kind||query.kind==="all"||(query.kind==="overbrugging"?rentalPurpose(r)==="Overbrugging":rentalPurpose(r)==="Verhuur"));
   const groups = {
@@ -130,7 +134,7 @@ export default async function RentalsPage({
       {query?.returned ? <p className="form-message success">Verhuur afgerond.</p> : null}
       {query?.error ? <p className="form-message error">{query.error}</p> : null}
 
-      <section className="panel" style={{marginTop:"1rem"}}><h2>Machines in gebruik</h2><div className="actions"><Link className="button-secondary" href="/verhuur?phase=active&kind=verhuur">In verhuur ({rentals.filter(r=>rentalPhase(r)==='active'&&rentalPurpose(r)==='Verhuur').length})</Link><Link className="button-secondary" href="/verhuur?phase=active&kind=overbrugging">In overbrugging ({rentals.filter(r=>rentalPhase(r)==='active'&&rentalPurpose(r)==='Overbrugging').length})</Link><Link className="button-secondary" href="/verhuur?phase=all">Alle inzet</Link></div></section>
+      <section className="panel" style={{marginTop:"1rem"}}><h2>Machines in gebruik</h2><div className="actions"><Link className="button-secondary" href="/verhuur?phase=active&kind=verhuur">In verhuur ({rentals.filter(r=>rentalPhase(r)==='active'&&rentalPurpose(r)==='Verhuur').length})</Link><Link className="button-secondary" href="/verhuur?phase=active&kind=overbrugging">In overbrugging ({rentals.filter(r=>rentalPhase(r)==='active'&&rentalPurpose(r)==='Overbrugging').length})</Link><Link className="button-secondary" href="/verhuur?phase=all">Alle inzet</Link></div>{query?.phase==='active'&&<RentalUsageOverview rentals={groups.active} customers={[...customers,...rentalCustomers]} machines={[...stockMachines,...rentedMachines]} kind={query?.kind}/>}</section>
       <section className="panel" style={{ marginTop: "1rem" }}>
         <div className="eyebrow">Nieuwe verhuur</div>
         <div className="form-block">

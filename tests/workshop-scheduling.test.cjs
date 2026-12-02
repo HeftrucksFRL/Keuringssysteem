@@ -46,3 +46,13 @@ test('driver text includes ordered pickups, destination, contacts and instructio
  assert.ok(text.indexOf('Eerste')<text.indexOf('Tweede'));for(const value of ['Harm','Klantadres','Werkplaats','06-12345678','Bel vooraf'])assert.ok(text.includes(value));
  assert.equal(machineCaption({machine:'onbekend · onbekend'}),'Machinegegevens ontbreken');assert.equal(machineCaption({machine:'Linde · onbekend'}),'Linde');assert.equal(machineCaption({kind:'Werkopdracht',machine:''}),'Werkopdracht');
 });
+
+test('embedded workshop and transport calendars accept only their own ticket types',()=>{
+ const {planningDropAllowed}=require('../modules/werkplaats/assets/planning.js');
+ assert.equal(planningDropAllowed(true,{planningKind:'transport',person:'harm'}),true);
+ assert.equal(planningDropAllowed(true,{planningKind:'workshop',person:'monteur'}),false);
+ assert.equal(planningDropAllowed(false,{planningKind:'transport',person:'harm'}),false);
+ assert.equal(planningDropAllowed(false,{planningKind:'workshop',person:'monteur'}),true);
+ for(const pool of ['transport-workshop','transport-rental','transport-purchase']){assert.equal(planningDropAllowed(true,{pool}),true);assert.equal(planningDropAllowed(false,{pool}),false);}
+ for(const pool of ['general','stock']){assert.equal(planningDropAllowed(true,{pool}),false);assert.equal(planningDropAllowed(false,{pool}),true);}
+});
