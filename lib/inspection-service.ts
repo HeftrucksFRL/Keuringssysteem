@@ -8,6 +8,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { buildCustomerMail, buildInternalMail } from "@/lib/mail";
+const readInspectionPhotoMailAttachments = async (...args: Parameters<typeof import("@/lib/attachments")["readInspectionPhotoMailAttachments"]>) =>
+  unwrapLazyModule(await import("@/lib/attachments")).readInspectionPhotoMailAttachments(...args);
 // Load report/mail/photo libraries only when performing those operations.
 const sendInspectionEmails = async (...args: Parameters<typeof import("@/lib/mailer")["sendInspectionEmails"]>) =>
   unwrapLazyModule(await import("@/lib/mailer")).sendInspectionEmails(...args);
@@ -1056,6 +1058,7 @@ async function createDemoInspection(input: CreateInspectionInput) {
     customer.contactName,
     customer.companyName,
     {
+      photos: await readInspectionPhotoMailAttachments(data.attachments.filter(a=>a.inspectionId===inspection.id)),
       pdf: {
         filename: documents.pdfFileName,
         content: documents.pdfBuffer
@@ -1890,6 +1893,7 @@ export async function createInspection(input: CreateInspectionInput) {
     mergedCustomer.contactName,
     mergedCustomer.companyName,
     {
+      photos: await readInspectionPhotoMailAttachments(await getAttachmentsForInspection(inspection.id)),
       pdf: {
         filename: documents.pdfFileName,
         content: documents.pdfBuffer
@@ -5591,6 +5595,7 @@ export async function resendInspectionMail(
     customer.contactName,
     customer.companyName,
     {
+      photos: await readInspectionPhotoMailAttachments(attachments),
       pdf:
         pdfAttachment
           ? {

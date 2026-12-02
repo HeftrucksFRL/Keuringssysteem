@@ -44,3 +44,19 @@ test("een opslagfout wordt zichtbaar en niet stil genegeerd", async () => {
     /opslag geweigerd/
   );
 });
+
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import {readInspectionPhotoMailAttachments} from '../lib/attachments';
+test('mail reads saved photos and excludes report files',async()=>{
+ const previous=process.env.LOCAL_TEST_MODE;process.env.LOCAL_TEST_MODE='1';
+ const directory=await mkdtemp(path.join(os.tmpdir(),'inspection-mail-'));
+ try{
+  const storagePath=path.join(directory,'foto.jpg');await writeFile(storagePath,Buffer.from('saved-photo'));
+  const photo:InspectionAttachmentRecord={id:'photo',inspectionId:'test',kind:'photo',fileName:'foto.jpg',storagePath,mimeType:'image/jpeg',createdAt:'2026-12-02T10:00:00Z'};
+  const files=await readInspectionPhotoMailAttachments([photo,{...photo,kind:'pdf',storagePath:'missing-report.pdf'}]);
+  assert.equal(files.length,1);assert.equal(files[0].filename,'foto.jpg');assert.equal(files[0].content.toString(),'saved-photo');
+  await assert.rejects(()=>readInspectionPhotoMailAttachments([{...photo,storagePath:path.join(directory,'missing.jpg')}]));
+ }finally{await rm(directory,{recursive:true,force:true});if(previous===undefined)delete process.env.LOCAL_TEST_MODE;else process.env.LOCAL_TEST_MODE=previous;}
+});

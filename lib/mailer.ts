@@ -25,6 +25,7 @@ export async function sendInspectionEmails(
   files?: {
     pdf?: MailAttachment;
     word?: MailAttachment;
+    photos?: MailAttachment[];
   },
   options?: {
     sendPdfToCustomer?: boolean;
@@ -42,13 +43,14 @@ export async function sendInspectionEmails(
   }
 
   const internalMail = buildInternalMail(companyName, inspection.inspectionNumber);
-  const attachments = files?.word ? [files.word] : [];
+  const photos=files?.photos||[];
+  const attachments = [...(files?.word ? [files.word] : []),...photos];
   const sendInternalMail = options?.sendInternalMail ?? true;
   let internalStatus: "sent" | "skipped" | "failed" = "skipped";
 
   if (sendInternalMail) {
     try {
-      await resend.emails.send({
+      const result=await resend.emails.send({
         from: appConfig.mailFrom,
         replyTo: appConfig.mailReplyTo,
         to: [appConfig.mailInternalTo],
@@ -56,6 +58,7 @@ export async function sendInspectionEmails(
         text: internalMail.text,
         attachments
       });
+      if(result.error)throw new Error(result.error.message);
       console.info("Internal inspection mail sent", {
         inspectionNumber: inspection.inspectionNumber,
         recipient: appConfig.mailInternalTo
@@ -82,14 +85,15 @@ export async function sendInspectionEmails(
   if ((options?.sendPdfToCustomer ?? inspection.sendPdfToCustomer) && customerEmail && files?.pdf) {
     const customerMail = buildCustomerMail(customerName);
     try {
-      await resend.emails.send({
+      const result=await resend.emails.send({
         from: appConfig.mailFrom,
         replyTo: appConfig.mailReplyTo,
         to: [customerEmail],
         subject: customerMail.subject,
         html: customerMail.html,
-        attachments: [files.pdf]
+        attachments: [files.pdf,...photos]
       });
+      if(result.error)throw new Error(result.error.message);
       console.info("Customer inspection mail sent", {
         inspectionNumber: inspection.inspectionNumber,
         recipient: customerEmail

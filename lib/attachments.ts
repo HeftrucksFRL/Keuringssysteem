@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -93,4 +93,17 @@ export async function storeInspectionPhotos(
     attachments.push(await storePhoto(inspectionId, photo));
   }
   return attachments;
+}
+
+export async function readInspectionPhotoMailAttachments(attachments:InspectionAttachmentRecord[]) {
+  const client=hasSupabaseConfig()?createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.SUPABASE_SERVICE_ROLE_KEY!):null;
+  return Promise.all(attachments.filter(a=>a.kind==='photo').map(async photo=>{
+    let content:Buffer;
+    if(client){
+      const {data,error}=await client.storage.from('inspection-files').download(photo.storagePath);
+      if(error||!data)throw new Error('Foto voor e-mail kon niet worden geladen: '+photo.fileName);
+      content=Buffer.from(await data.arrayBuffer());
+    }else content=await readFile(path.isAbsolute(photo.storagePath)?photo.storagePath:path.join(process.cwd(),photo.storagePath));
+    return {filename:photo.fileName,content};
+  }));
 }

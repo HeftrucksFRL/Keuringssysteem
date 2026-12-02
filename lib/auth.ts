@@ -11,8 +11,7 @@ export interface ActivityActor {
 
 const activityLogViewerEmails = new Set(["info@heftruckopleiding.frl"]);
 const cleanupManagerEmails = new Set([
-  "info@heftruckopleiding.frl",
-  "info@terpstratrading.frl"
+  "info@heftruckopleiding.frl"
 ]);
 const inspectionCustomerCorrectionEmails = new Set(["info@heftruckopleiding.frl"]);
 
@@ -144,4 +143,10 @@ export async function requireInspectionCustomerCorrectionManager(): Promise<Acti
   }
 
   return actor;
+}
+
+export async function requireMachineAssignmentActor(): Promise<ActivityActor> {
+  const user=await requireUser();
+  if(!user)throw new Error("Log in om een machine aan een klant te koppelen.");
+  return {id:user.id,email:user.email||"",name:getUserDisplayName(user)};
 }
