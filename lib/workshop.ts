@@ -23,14 +23,14 @@ const transportSchema = z.object({
   instructions: text, state: z.enum(["Gepland", "Onderweg", "Afgeleverd"]), confirmation: text
 }).strict();
 const jobSchema = z.object({
-  id, number: z.string().regex(/^WB-\d{4,}$/), customer: name, machine: name,
+  id, number: z.string().regex(/^WB-\d{4,}$/), customer: name, machine: z.union([name,z.literal("")]),
   customerId:z.string().max(80).optional(),machineId:z.string().max(80).optional(),internalNumber:z.string().max(180).optional(),deliveryAddress:text.optional(),
   followUp:z.object({startedAt:z.string().datetime().optional(),requestedSlot:z.string().max(300).optional(),snoozedUntil:z.string().datetime().optional(),requestAt:z.string().datetime().optional(),resolvedAt:z.string().datetime().optional(),history:z.array(z.object({action:z.enum(['snooze','request','planned']),at:z.string().datetime(),by:z.string().max(180),until:z.string().datetime().optional(),note:z.string().max(1000).optional()}).strict()).max(1000)}).strict().optional(),
   transportRequired:z.boolean().optional(),
   officeApprovedAt:z.string().datetime().optional(),officeApprovedBy:z.string().max(180).optional(),invoiceReference:z.string().max(180).optional(),invoiceSentAt:z.string().datetime().optional(),invoicePaidAt:z.string().datetime().optional(),hourReading:z.string().max(180).optional(),usedParts:z.string().max(6000).optional(),
   officeHistory:z.array(z.object({at:z.string().datetime(),by:z.string().max(180),action:z.enum(['reopened','invoice']),invoiceReference:z.string().max(180).optional(),invoiceSentAt:z.string().datetime().optional(),invoicePaidAt:z.string().datetime().optional()}).strict()).max(1000).optional(),
   stockInvoiced:z.boolean().optional(),stockInvoiceReference:z.string().trim().max(180).optional(),stockTransferredAt:z.string().datetime().optional(),stockSourceCustomerId:z.string().max(80).optional(),
-  kind:z.enum(["Klantreparatie","Verkooptruck","Voorraadtruck"]).optional(),urgent:z.boolean().optional(),
+  kind:z.enum(["Klantreparatie","Verkooptruck","Voorraadtruck","Werkopdracht"]).optional(),urgent:z.boolean().optional(),
   estimatedMinutes:z.number().int().min(15).max(1440).multipleOf(15).optional(),
   requiredChecks:checklistSchema.optional(),checkedPoints:checklistSchema.optional(),completedAt:z.string().datetime().optional(),createdAt:z.string().datetime().optional(),
   cancelledAt:z.string().datetime().optional(),cancelledBy:z.string().max(180).optional(),cancellationReason:z.string().trim().min(1).max(1000).optional(),
@@ -64,7 +64,9 @@ export const workshopStateSchema = z.object({
     if (Boolean(j.employee) !== Boolean(j.date) || (!["Nieuw","Geannuleerd"].includes(j.status) && (!j.date || !j.employee))) problem(`${j.number}: kies een monteur en datum.`);
     if (j.employee && !person(j.employee, "mechanic")) problem(`${j.number}: onbekende monteur.`);
     if (!isWorkshopJobClosed(j) && j.employee && j.date) addSlot(`m:${j.employee}:${j.date}`, minutes(j.time), j.duration, j.number);
-    if ((j.customerId&&!j.machineId)||(!j.customerId&&j.machineId)) problem(j.number+": kies zowel een klant als een machine.");
+    if(j.kind==="Werkopdracht"&&(j.machineId||j.machine||j.serial||j.internalNumber||j.hourReading)) problem(j.number+": een werkopdracht mag geen machine bevatten.");
+    if(j.kind!=="Werkopdracht"&&!j.machine.trim())problem(j.number+": kies een machine.");
+    if (j.kind!=="Werkopdracht"&&((j.customerId&&!j.machineId)||(!j.customerId&&j.machineId))) problem(j.number+": kies zowel een klant als een machine.");
     if (["Werkbon-controle","Klaar voor transport","Afgerond"].includes(j.status) && j.requiredChecks?.some((required,i)=>required&&!j.checkedPoints?.[i])) problem(j.number+": vink eerst alle geselecteerde controlepunten af.");
     if (j.status === "Klaar voor transport" && !j.checks.every(Boolean)) problem(`${j.number}: de werkplaatscontroles zijn nog niet afgerond.`);
     if (j.transport) {

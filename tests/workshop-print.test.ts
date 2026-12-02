@@ -25,3 +25,8 @@ test('print snapshots discard workflow data and permit only authenticated print 
   const parsed=workshopPrintSchema.parse({type:'workshop',item:{status:'On hold',updates:[{text:'Private update'}]}});assert.equal('status' in parsed.item!,false);assert.equal('updates' in parsed.item!,false);
   assert.equal(workshopViewerRequestAllowed('/api/werkplaats/print','POST'),true);assert.equal(workshopViewerRequestAllowed('/api/werkplaats/print','DELETE'),false);assert.equal(workshopPrintSchema.safeParse({type:'trips',items:Array(301).fill({})}).success,false);
 });
+
+test('work assignment print uses its own title without machine fields',async()=>{
+ const {pdf,text}=await read({type:'workshop',item:{kind:'Werkopdracht',number:'WB-0005',task:'Werkplaats opruimen'}});
+ assert.equal(pdf.getTitle(),'Werkopdracht WB-0005');assert.match(text,/Werkopdracht/);assert.match(text,/Werkplaats opruimen/);assert.doesNotMatch(text,/Intern nummer|Serienummer|Urenstand machine|Machine \(merk/);
+});

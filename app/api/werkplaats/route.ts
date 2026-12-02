@@ -81,7 +81,8 @@ export async function PUT(request: NextRequest) {
       const old=previousById.get(job.id);
       if(old&&pendingReplanning(old)&&followUpRole(user?.email)!=="planner"&&(["employee","date","time","duration"] as const).some(key=>old[key]!==job[key]))return json({message:"Deze werkbon is aan Renze doorgezet. Alleen Renze mag hem opnieuw inplannen."},403);
       if(sameRecord(old,job))continue;
-      if(!old&&!job.customerId)return json({message:"Koppel de nieuwe werkbon aan een klant en machine."},400);
+      if(!old&&job.kind!=="Werkopdracht"&&!job.customerId)return json({message:"Koppel de nieuwe werkbon aan een klant en machine."},400);
+      if(job.kind==="Werkopdracht"){if(job.customerId){const customer=await getCustomerById(job.customerId);if(!customer||customer.archivedAt)return json({message:"Kies een actieve klant."},400);job.customer=customer.companyName;}continue;}
       if(job.customerId&&(!old||old.customerId!==job.customerId||old.machineId!==job.machineId||old.hourReading!==job.hourReading)){
         const [customer,machine]=await Promise.all([getCustomerById(job.customerId),getMachineById(job.machineId!)]);
         const transferring=job.stockInvoiced&&!old?.stockInvoiced;
