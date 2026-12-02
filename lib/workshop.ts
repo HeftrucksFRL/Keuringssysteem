@@ -22,7 +22,7 @@ const transportSchema = z.object({
   driver: id, date, time, duration, pickup: name, address: name, contact: name,
   instructions: text, state: z.enum(["Gepland", "Onderweg", "Afgeleverd"]), confirmation: text
 }).strict();
-const jobSchema = z.object({
+export const jobSchema = z.object({
   id, number: z.string().regex(/^WB-\d{4,}$/), customer: name, machine: z.union([name,z.literal("")]),
   customerId:z.string().max(80).optional(),machineId:z.string().max(80).optional(),internalNumber:z.string().max(180).optional(),deliveryAddress:text.optional(),
   followUp:z.object({startedAt:z.string().datetime().optional(),requestedSlot:z.string().max(300).optional(),snoozedUntil:z.string().datetime().optional(),requestAt:z.string().datetime().optional(),resolvedAt:z.string().datetime().optional(),history:z.array(z.object({action:z.enum(['snooze','request','planned']),at:z.string().datetime(),by:z.string().max(180),until:z.string().datetime().optional(),note:z.string().max(1000).optional()}).strict()).max(1000)}).strict().optional(),
@@ -61,7 +61,7 @@ export const workshopStateSchema = z.object({
   };
   for (const j of state.jobs) {
     if(j.deletedAt)continue;
-    if (Boolean(j.employee) !== Boolean(j.date) || (!["Nieuw","Geannuleerd"].includes(j.status) && (!j.date || !j.employee))) problem(`${j.number}: kies een monteur en datum.`);
+    if (Boolean(j.employee) !== Boolean(j.date) || (!["Nieuw","Geannuleerd","Werkbon-controle","Afgerond","Klaar voor transport"].includes(j.status) && (!j.date || !j.employee))) problem(`${j.number}: kies een monteur en datum.`);
     if (j.employee && !person(j.employee, "mechanic")) problem(`${j.number}: onbekende monteur.`);
     if (!isWorkshopJobClosed(j) && j.employee && j.date) addSlot(`m:${j.employee}:${j.date}`, minutes(j.time), j.duration, j.number);
     if(j.kind==="Werkopdracht"&&(j.machineId||j.machine||j.serial||j.internalNumber||j.hourReading)) problem(j.number+": een werkopdracht mag geen machine bevatten.");
@@ -95,7 +95,7 @@ export function applyWorkshopActivity(state:WorkshopState,input:WorkshopActivity
   if(input.action==='claim'&&pendingReplanning(job))throw new Error("Deze werkbon is aan Renze doorgezet om opnieuw in te plannen.");
   if((job.updates?.length||0)>=500)throw new Error("Deze bon heeft het maximale aantal updates. Vraag Age of Renze om hulp.");
   if(!["note","time","check","claim"].includes(input.action)&&(job.transport||job.status==="Klaar voor transport"))throw new Error("Deze bon is vrijgegeven voor transport. Vraag Age of Renze om de status aan te passen.");
-  if(!["note","time","check","claim"].includes(input.action)&&(!job.employee||!job.date))throw new Error("Deze bon is nog niet ingepland. Je kunt wel een notitie toevoegen.");
+  if(!["note","time","check","claim","review"].includes(input.action)&&(!job.employee||!job.date))throw new Error("Deze bon is nog niet ingepland. Je kunt wel een notitie toevoegen.");
   if(input.action==="check"&&!input.checkedPoints)throw new Error("Vink de gecontroleerde punten aan.");
   let claim:Partial<WorkshopJob>={};
   if(input.action==="claim"){
@@ -160,6 +160,8 @@ export function prepareWorkshopSave(previous:WorkshopState,next:WorkshopState,at
   else if(copy.status==="Afgerond")copy.completedAt=old?.completedAt||(old?.status==='Klaar voor transport'?old.officeApprovedAt:at);
   if((copy.invoicePaidAt||"")!==(old?.invoicePaidAt||"")||(copy.invoiceSentAt||"")!==(old?.invoiceSentAt||"")||(copy.invoiceReference||"")!==(old?.invoiceReference||"")){
     if(!permissions.canApprove)throw new Error("Alleen kantoor mag facturatie en betaling vastleggen.");
+    if(copy.invoiceSentAt&&!old?.invoiceSentAt&&!closed)throw new Error("Sluit de werkbon af voordat je de factuur als verstuurd markeert.");
+    if(copy.invoiceSentAt&&!copy.invoiceReference?.trim())throw new Error("Vul een factuurnummer in voordat je de factuur als verstuurd markeert.");
     if(copy.invoicePaidAt&&((!closed&&!old?.invoicePaidAt)||!copy.invoiceReference?.trim()))throw new Error("Sluit eerst de gecontroleerde werkbon af en vul een factuurnummer in.");
     if(copy.invoicePaidAt)copy.invoicePaidAt=old?.invoicePaidAt||at;
     if(copy.invoiceSentAt)copy.invoiceSentAt=old?.invoiceSentAt||at;
@@ -198,4 +200,4 @@ export function prepareWorkshopSave(previous:WorkshopState,next:WorkshopState,at
 
 export function workshopDocumentDate(job:WorkshopJob){const timestamp=job.deletedAt||job.cancelledAt||job.completedAt||(!job.date?job.createdAt:"");return timestamp?new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Amsterdam",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(timestamp)):job.date||"";}
 export type WorkshopDocumentFilter={year?:string;month?:string;date?:string;status?:string;query?:string};
-export function filterWorkshopDocuments(jobs:WorkshopJob[],filter:WorkshopDocumentFilter){const query=filter.query?.trim().toLocaleLowerCase("nl-NL")||"";return jobs.filter(job=>{if(filter.status==='deleted'?!job.deletedAt:Boolean(job.deletedAt))return false;const date=workshopDocumentDate(job);if(filter.year&&date.slice(0,4)!==filter.year)return false;if(filter.month&&date.slice(5,7)!==filter.month)return false;if(filter.date&&date!==filter.date)return false;if(filter.status==="cancelled"&&job.status!=="Geannuleerd")return false;if(filter.status==="completed"&&(!isWorkshopJobClosed(job)||job.status==="Geannuleerd"))return false;if(filter.status==="open"&&isWorkshopJobClosed(job))return false;if(filter.status==="review"&&job.status!=="Werkbon-controle")return false;return !query||[job.number,job.customer,job.machine,job.serial,job.task,job.notes,job.invoiceReference].join(" ").toLocaleLowerCase("nl-NL").includes(query);}).sort((a,b)=>workshopDocumentDate(b).localeCompare(workshopDocumentDate(a))||b.number.localeCompare(a.number,"nl",{numeric:true}));}
+export function filterWorkshopDocuments(jobs:WorkshopJob[],filter:WorkshopDocumentFilter){const query=filter.query?.trim().toLocaleLowerCase("nl-NL")||"";return jobs.filter(job=>{if(filter.status==='deleted'?!job.deletedAt:Boolean(job.deletedAt))return false;const date=workshopDocumentDate(job);if(filter.year&&date.slice(0,4)!==filter.year)return false;if(filter.month&&date.slice(5,7)!==filter.month)return false;if(filter.date&&date!==filter.date)return false;if(filter.status==="cancelled"&&job.status!=="Geannuleerd")return false;if(filter.status==="completed"&&(!isWorkshopJobClosed(job)||job.status==="Geannuleerd"))return false;if(filter.status==="open"&&isWorkshopJobClosed(job))return false;if(filter.status==="toInvoice"&&(!["Afgerond","Klaar voor transport"].includes(job.status)||job.invoiceSentAt))return false;if(filter.status==="invoiced"&&!job.invoiceSentAt)return false;if(filter.status==="paid"&&!job.invoicePaidAt)return false;if(filter.status==="review"&&job.status!=="Werkbon-controle")return false;return !query||[job.number,job.customer,job.machine,job.serial,job.task,job.notes,job.invoiceReference].join(" ").toLocaleLowerCase("nl-NL").includes(query);}).sort((a,b)=>workshopDocumentDate(b).localeCompare(workshopDocumentDate(a))||b.number.localeCompare(a.number,"nl",{numeric:true}));}

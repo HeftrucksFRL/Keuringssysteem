@@ -27,3 +27,10 @@
  .fr-modal{width:calc(100% - 16px);max-width:calc(100% - 16px);max-height:calc(100dvh - 16px);padding:16px;overflow-y:auto;overscroll-behavior:contain}.fr-card-layout>*{min-width:0}.fr-actions{flex-wrap:wrap}.fr-actions>button{flex:1 1 120px}.fr-file{overflow-wrap:anywhere}.fr-file small{flex-shrink:0}
 }
 @media(pointer:coarse){.fr .fr-card,.fr-column h3{touch-action:auto;user-select:auto}}
+
+/* Colour plus border pattern and the visible name distinguish responsibility. */
+.fr .fr-card.fr-owner-age{background:#c9e6ff;border:2px solid #0064b5;border-left:8px solid #0064b5;color:#092f53}
+.fr .fr-card.fr-owner-renze{background:#ffe0a3;border:2px solid #9a5000;border-left:8px double #9a5000;color:#493000}
+.fr-owner-age .fr-assignee{background:#005ca8;color:#fff}.fr-owner-renze .fr-assignee{background:#8c4700;color:#fff}
+.fr-owner-legend span:before{background:#0064b5}.fr-owner-legend .fr-legend-renze:before{background:#d77d00;border-radius:0}
+.fr .fr-card.fr-owner-age p,.fr .fr-card.fr-owner-renze p{color:#35495b}

@@ -1,4 +1,4 @@
-import { rentalPhase, rentalEndLabel } from "@/lib/rental";
+import { rentalPhase, rentalEndLabel, rentalPurpose } from "@/lib/rental";
 import Link from "next/link";
 import {RentalForm,RentalCompletionForm,RentalDetailsForm} from "@/components/rental-form";
 import { RentalStockList } from "@/components/rental-stock-list";
@@ -86,7 +86,7 @@ function groupRentalsByYearAndMonth<
 export default async function RentalsPage({
   searchParams
 }: {
-  searchParams?: Promise<{ rented?: string; returned?: string; error?: string; phase?: string; updated?: string }>;
+  searchParams?: Promise<{ rented?: string; returned?: string; error?: string; phase?: string; updated?: string; kind?: string }>;
 }) {
   const query = await searchParams;
   const [rentals, customers, stockMachines] = await Promise.all([
@@ -98,10 +98,11 @@ export default async function RentalsPage({
   const machineById = new Map(stockMachines.map((machine) => [machine.id, machine]));
   const customerById = new Map(customers.map((customer) => [customer.id, customer]));
 
+  const selectedRentals=rentals.filter(r=>!query?.kind||query.kind==="all"||(query.kind==="overbrugging"?rentalPurpose(r)==="Overbrugging":rentalPurpose(r)==="Verhuur"));
   const groups = {
-    active: rentals.filter((rental) => rentalPhase(rental) === "active"),
-    upcoming: rentals.filter((rental) => rentalPhase(rental) === "upcoming"),
-    completed: rentals.filter((rental) => rentalPhase(rental) === "completed")
+    active: selectedRentals.filter((rental) => rentalPhase(rental) === "active"),
+    upcoming: selectedRentals.filter((rental) => rentalPhase(rental) === "upcoming"),
+    completed: selectedRentals.filter((rental) => rentalPhase(rental) === "completed")
   };
 
   const visibleGroups =
@@ -129,6 +130,7 @@ export default async function RentalsPage({
       {query?.returned ? <p className="form-message success">Verhuur afgerond.</p> : null}
       {query?.error ? <p className="form-message error">{query.error}</p> : null}
 
+      <section className="panel" style={{marginTop:"1rem"}}><h2>Machines in gebruik</h2><div className="actions"><Link className="button-secondary" href="/verhuur?phase=active&kind=verhuur">In verhuur ({rentals.filter(r=>rentalPhase(r)==='active'&&rentalPurpose(r)==='Verhuur').length})</Link><Link className="button-secondary" href="/verhuur?phase=active&kind=overbrugging">In overbrugging ({rentals.filter(r=>rentalPhase(r)==='active'&&rentalPurpose(r)==='Overbrugging').length})</Link><Link className="button-secondary" href="/verhuur?phase=all">Alle inzet</Link></div></section>
       <section className="panel" style={{ marginTop: "1rem" }}>
         <div className="eyebrow">Nieuwe verhuur</div>
         <div className="form-block">
@@ -210,6 +212,7 @@ export default async function RentalsPage({
                                 const machineNumber =
                                   machine?.internalNumber || machine?.machineNumber || "-";
                                 const detailLine = [
+                                  rentalPurpose(rental),
                                   getCustomerDisplayName(customer),
                                   machineNumber,
                                   `${formatDisplayDate(rental.startDate)} t/m ${rentalEndLabel(rental.endDate)}`,
@@ -234,6 +237,7 @@ export default async function RentalsPage({
                                       <span className="badge" style={statusBadgeStyle(phase)}>
                                         {phaseLabel(phase)}
                                       </span>
+                                      <Link className="button-secondary" href={{pathname:`/verhuur/${rental.id}/print`}} target="_blank">Bon afdrukken</Link>
                                       <Link className="button-secondary" href={`/machines/${rental.machineId}`}>
                                         Machine
                                       </Link>

@@ -10,10 +10,10 @@ import './rental-form.css';
 
 function SaveButton({children}:{children:React.ReactNode}){const {pending}=useFormStatus();return <button className="button" disabled={pending} type="submit">{pending?'Opslaan…':children}</button>;}
 export function RentalTransportFields({rental}:{rental?:RentalRecord}){
- return <fieldset style={{marginTop:16}}><legend>Transport (optioneel)</legend>
-  <label><input type="checkbox" name="transportDelivery" defaultChecked={rental?.transport?.delivery}/> Machine door ons laten brengen</label>{' '}
-  <label><input type="checkbox" name="transportCollection" defaultChecked={rental?.transport?.collection}/> Machine door ons laten ophalen</label>
-  <p className="muted">Zonder vinkje ontstaat geen transportbon. Ophalen kan later worden toegevoegd, ook bij een open huurperiode.</p>
+ return <fieldset style={{marginTop:16}}><legend>Soort inzet & transport</legend><label>Soort inzet<select name="purpose" defaultValue={rental?.transport?.purpose||"verhuur"}><option value="verhuur">Verhuur</option><option value="overbrugging">Overbrugging</option></select></label>
+  <label><input type="checkbox" name="transportDelivery" defaultChecked={rental?rental.transport?.delivery:true}/> Machine door ons laten brengen</label>{' '}
+  <label><input type="checkbox" name="transportCollection" defaultChecked={rental?rental.transport?.collection:true}/> Machine door ons laten ophalen</label>
+  <p className="muted">Brengen en ophalen maken automatisch elk een transportbon aan. Vink uit bij eigen vervoer. Ophalen kan ongepland blijven bij een open periode.</p>
   <div className="form-grid-wide">
    <label>Adres bij klant<input name="transportAddress" maxLength={6000} defaultValue={rental?.transport?.address}/></label>
    <label>Contactpersoon / telefoon<input name="transportContact" maxLength={6000} defaultValue={rental?.transport?.contact}/></label>

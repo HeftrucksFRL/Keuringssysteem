@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { WorkshopState } from "./workshop";
+import {jobSchema,type WorkshopState} from "./workshop";
 import { normalizeWorkshopTransports } from "./workshop-transport";
 
 export class WorkshopConflict extends Error {}
@@ -14,14 +14,14 @@ export function sameRecord(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(right).filter(k => right[k] !== undefined).length && keys.every(k => sameRecord(left[k], right[k]));
 }
 
-function mergeRows<T extends { id: string }>(base: T[], next: T[], current: T[], label: string): T[] {
+function mergeRows<T extends { id: string }>(base: T[], next: T[], current: T[], label: string, equal=sameRecord): T[] {
   const result = new Map(current.map(row => [row.id, row]));
   const old = new Map(base.map(row => [row.id, row]));
   const incoming = new Map(next.map(row => [row.id, row]));
   for (const id of new Set([...old.keys(), ...incoming.keys()])) {
     const before = old.get(id), after = incoming.get(id), latest = result.get(id);
-    if (sameRecord(before, after)) continue;
-    if (!sameRecord(before, latest) && !sameRecord(after, latest)) throw new WorkshopConflict(`${label} is intussen door een collega gewijzigd. Open de nieuwste versie.`);
+    if (equal(before, after)) continue;
+    if (!equal(before, latest) && !equal(after, latest)) throw new WorkshopConflict(`${label} is intussen door een collega gewijzigd. Open de nieuwste versie.`);
     if (after) result.set(id, {...after}); else result.delete(id);
   }
   return [...result.values()];
@@ -32,7 +32,8 @@ export function mergeWorkshopChanges(base: WorkshopState, next: WorkshopState, c
   // Employee order is meaningful, so changes to this shared list are kept atomic.
   const employeesChanged = !sameRecord(b.employees, n.employees);
   if (employeesChanged && !sameRecord(b.employees, c.employees) && !sameRecord(n.employees, c.employees)) throw new WorkshopConflict("De medewerkerslijst is intussen gewijzigd.");
-  const jobs = mergeRows(b.jobs, n.jobs, c.jobs, "Deze werkbon");
+  const canonical=(value:unknown)=>{const parsed=jobSchema.safeParse(value);return parsed.success?parsed.data:value;};
+  const jobs = mergeRows(b.jobs, n.jobs, c.jobs, "Deze werkbon",(a,b)=>sameRecord(canonical(a),canonical(b)));
   // Concurrent new orders receive an available number without changing existing IDs.
   const existingIds = new Set(c.jobs.map(j => j.id)), used = new Set(c.jobs.map(j => j.number));
   let number = Math.max(c.nextJobNumber || 1, ...c.jobs.map(j => Number(j.number.slice(3)) + 1));

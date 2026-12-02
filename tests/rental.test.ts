@@ -98,3 +98,14 @@ test('database schedules approved transport without invoice or payment and retai
  await assert.rejects(db.query('select save_workshop_changes($1,$2,null)',[JSON.stringify(state),JSON.stringify({...state,jobs:[{...state.jobs[0],status:'Nieuw'}]})]),/kantoorcontrole/);
  }finally{await db.close();}
 });
+
+import {rentalTransportSchema,rentalPurpose} from '../lib/rental';
+test('rental and bridging have distinct labels; bridging and its two transports persist together',async()=>{
+ assert.equal(rentalPurpose({}),'Verhuur');assert.equal(rentalPurpose({transport:{purpose:'overbrugging'}}),'Overbrugging');
+ assert.equal(rentalTransportSchema.safeParse({purpose:'onbekend'}).success,false);
+ const db=await database();try{
+  const transport=rentalTransportSchema.parse({purpose:'overbrugging',delivery:true,collection:true,address:'Klantadres',contact:'Contact',instructions:'Bel vooraf'});
+  const created=await save(db,'create',input(transport));assert.equal((created.transport as {purpose:string}).purpose,'overbrugging');
+  const tickets=await db.query<{data:{rentalLeg:string;address:string;contact:string}}>('select data from workshop_transports order by id');assert.equal(tickets.rows.length,2);assert.deepEqual(new Set(tickets.rows.map(t=>t.data.rentalLeg)),new Set(['delivery','collection']));assert.ok(tickets.rows.every(t=>t.data.contact==='Contact'));
+ }finally{await db.close();}
+});

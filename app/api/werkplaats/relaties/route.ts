@@ -16,11 +16,13 @@ const schema=z.discriminatedUnion("kind",[
 async function denied(req:NextRequest,write=false){const user=await requireUser();if(!user)return reply({message:"Log opnieuw in."},401);if(isWorkshopViewer(user))return reply({message:"Alleen de planner kan klanten en machines beheren."},403);if(write){const error=validateOrigin(req)||validateCsrf(req)||applyRateLimit(req,"workshop-relations",40);if(error)return reply({message:error},403);}return null;}
 export async function PATCH(req:NextRequest){const error=await denied(req,true);if(error)return error;try{const raw=await req.text();if(raw.length>1000)return reply({message:'Verzoek is te groot.'},413);const input=z.object({machineId:required,customerId:required,hourReading:text.regex(/^\d+(?:[.,]\d+)?$/)}).strict().parse(JSON.parse(raw));const machine=await getMachineById(input.machineId);if(!machine||machine.customerId!==input.customerId)return reply({message:'Kies een machine van deze klant.'},400);await updateWorkshopMachineHours(input.machineId,input.hourReading);return reply({saved:true});}catch(e){return reply({message:e instanceof Error?e.message:'Urenstand opslaan mislukt.'},400);}}
 export async function GET(req:NextRequest){const error=await denied(req);if(error)return error;try{
- const customers=(await getCustomerSummaries()).filter(c=>!c.archivedAt&&!isMachineHistoryCustomer(c));
+ const all=req.nextUrl.searchParams.get("machines")==="all";
+ const [customerRows,allMachines]=await Promise.all([getCustomerSummaries(),all?getMachineSummaries():Promise.resolve(null)]);
+ const customers=customerRows.filter(c=>!c.archivedAt&&!isMachineHistoryCustomer(c));
  const stockIds=new Set(customers.filter(isRentalStockCustomer).map(c=>c.id));
- const customerId=req.nextUrl.searchParams.get("customerId"),all=req.nextUrl.searchParams.get("machines")==="all";
+ const customerId=req.nextUrl.searchParams.get("customerId");
  const mapped=customers.map(c=>({...c,stock:stockIds.has(c.id),companyName:stockIds.has(c.id)?stockOwnerLabel():c.companyName}));
- if(all||customerId){const machines=(all||stockIds.has(customerId||'')?await getMachineSummaries():await getMachinesForCustomer(customerId!)).filter(m=>(all||!stockIds.has(customerId||'')||stockIds.has(m.customerId))&&customers.some(c=>c.id===m.customerId));return reply({machines,customers:mapped});}
+ if(all||customerId){const machines=(all?allMachines!:stockIds.has(customerId||'')?await getMachineSummaries():await getMachinesForCustomer(customerId!)).filter(m=>(all||!stockIds.has(customerId||'')||stockIds.has(m.customerId))&&customers.some(c=>c.id===m.customerId));return reply({machines,customers:mapped});}
  return reply({customers:mapped});
  }catch{return reply({message:"Klanten en machines laden is niet gelukt."},503);}}
 export async function POST(req:NextRequest){const error=await denied(req,true);if(error)return error;try{const raw=await req.text();if(raw.length>6000)return reply({message:"Verzoek is te groot."},413);const parsed=schema.safeParse(JSON.parse(raw));if(!parsed.success)return reply({message:"Controleer de ingevulde gegevens."},400);const input=parsed.data;let id="";

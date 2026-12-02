@@ -86,3 +86,16 @@ test("stock sale requires office permission, same machine, buyer and invoice ref
  assert.equal(edited.jobs[0].stockInvoiceReference,'M-2026-123');
  assert.equal(edited.jobs[0].stockInvoiced,true);
 });
+
+test('billing filters distinguish completed, ready to invoice, sent and paid without treating completion as invoicing',()=>{
+ const completed={...job,status:'Afgerond' as const,completedAt:'2026-12-02T10:00:00Z'};
+ const sent={...completed,id:'sent',number:'WB-0100',invoiceReference:'F-100',invoiceSentAt:'2026-12-02T11:00:00Z'};
+ const paid={...sent,id:'paid',number:'WB-0101',invoicePaidAt:'2026-12-02T12:00:00Z'};
+ const all=[completed,sent,paid];
+ assert.deepEqual(filterWorkshopDocuments(all,{status:'toInvoice'}).map(j=>j.id),[completed.id]);
+ assert.equal(filterWorkshopDocuments(all,{status:'invoiced'}).length,2);assert.equal(filterWorkshopDocuments(all,{status:'paid'}).length,1);
+});
+
+test('new invoice registration requires a completed order and a reference',()=>{
+ assert.throws(()=>prepareWorkshopSave(state,{...state,jobs:[{...job,invoiceSentAt:'2026-12-02T10:00:00Z',invoiceReference:'F-1'}]}),/Sluit de werkbon/);
+});

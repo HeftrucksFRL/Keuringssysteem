@@ -6,7 +6,7 @@ import {addActivityLog,completeRental,createRental,updateRental} from '@/lib/ins
 import {rentalTransportSchema} from '@/lib/rental';
 function returnPath(form:FormData){const path=String(form.get('returnTo')||'/verhuur');return path==='/verhuur'||/^\/machines\/[a-zA-Z0-9-]+$/.test(path)?path:'/verhuur';}
 function go(path:string,key:string,value:string){redirect((path+'?'+new URLSearchParams({[key]:value})) as never);}
-function transport(form:FormData){return rentalTransportSchema.parse({delivery:form.has('transportDelivery'),collection:form.has('transportCollection'),address:String(form.get('transportAddress')||''),contact:String(form.get('transportContact')||''),instructions:String(form.get('transportInstructions')||'')});}
+function transport(form:FormData){return rentalTransportSchema.parse({purpose:String(form.get('purpose')||'verhuur'),delivery:form.has('transportDelivery'),collection:form.has('transportCollection'),address:String(form.get('transportAddress')||''),contact:String(form.get('transportContact')||''),instructions:String(form.get('transportInstructions')||'')});}
 function refresh(machineId:string){for(const path of ['/','/verhuur','/machines','/planning/transport','/planning/werkplaats',`/machines/${machineId}`])revalidatePath(path);}
 export async function createRentalAction(form:FormData){
  const actor=await requireActivityActor(),path=returnPath(form),machineId=String(form.get('machineId')||''),customerId=String(form.get('customerId')||''),startDate=String(form.get('startDate')||''),endDate=form.has('openPeriod')?'':String(form.get('endDate')||'');

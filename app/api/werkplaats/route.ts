@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
     if (error || !data) return json({message:"Werkplaatsopslag is nog niet beschikbaar. Installeer supabase/workshop-relational.sql."},503);
     const user = await requireUser();
     const state=normalizeWorkshopTransports(data.state);
-    return json({...data,state:normalizeWorkshopTransports(state),canEdit:!isWorkshopViewer(user),canApprove:canManageWorkshopTablet(user)});
+    return json({...data,state,canEdit:!isWorkshopViewer(user),canApprove:canManageWorkshopTablet(user)});
   } catch { return json({message:"De planning kon niet worden geladen. Probeer opnieuw."},500); }
 }
 export async function PUT(request: NextRequest) {
@@ -80,7 +80,7 @@ export async function PUT(request: NextRequest) {
     for(const job of state.jobs){
       const old=previousById.get(job.id);
       if(old&&pendingReplanning(old)&&followUpRole(user?.email)!=="planner"&&(["employee","date","time","duration"] as const).some(key=>old[key]!==job[key]))return json({message:"Deze werkbon is aan Renze doorgezet. Alleen Renze mag hem opnieuw inplannen."},403);
-      if(sameRecord(old,job))continue;
+      if(sameRecord(old,job)||job.deletedAt)continue;
       if(!old&&!job.customerId)return json({message:job.kind==="Werkopdracht"?"Koppel de nieuwe werkopdracht aan een klant.":"Koppel de nieuwe werkbon aan een klant en machine."},400);
       if(job.kind==="Werkopdracht"){if(job.customerId){const customer=await getCustomerById(job.customerId);if(!customer||customer.archivedAt)return json({message:"Kies een actieve klant."},400);job.customer=customer.companyName;}continue;}
       if(job.customerId&&(!old||old.customerId!==job.customerId||old.machineId!==job.machineId||old.hourReading!==job.hourReading)){

@@ -38,3 +38,11 @@ test('dragging carries a work order into the next or previous week across year b
  assert.deepEqual(weekCarryDestination('2027-01-08','2027-01-04',-1),{week:'2026-12-28',date:'2027-01-01'});
  assert.deepEqual(weekCarryDestination('2026-11-19','2026-11-23',1,true),{week:'2026-11-23',date:'2026-11-26'});
 });
+
+test('driver text includes ordered pickups, destination, contacts and instructions; titles omit unknown placeholders',()=>{
+ const {tripText,machineCaption}=require('../modules/werkplaats/assets/planning.js');
+ const common={date:'2026-12-02',driver:'Harm',customer:'Klant',pickup:'Werkplaats',address:'Klantadres',contact:'06-12345678',instructions:'Bel vooraf'};
+ const text=tripText([{...common,title:'Tweede',position:2},{...common,title:'Eerste',position:1}]);
+ assert.ok(text.indexOf('Eerste')<text.indexOf('Tweede'));for(const value of ['Harm','Klantadres','Werkplaats','06-12345678','Bel vooraf'])assert.ok(text.includes(value));
+ assert.equal(machineCaption({machine:'onbekend · onbekend'}),'Machinegegevens ontbreken');assert.equal(machineCaption({machine:'Linde · onbekend'}),'Linde');assert.equal(machineCaption({kind:'Werkopdracht',machine:''}),'Werkopdracht');
+});

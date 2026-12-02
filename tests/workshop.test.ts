@@ -83,3 +83,14 @@ test("work assignments need no machine and reject machine data",()=>{
  const active=applyWorkshopActivity(parsed.data.state,activity);
  assert.equal(active.jobs[0].status,"Mee bezig");assert.equal(active.jobs[0].kind,"Werkopdracht");assert.equal(active.jobs[0].customerId,"customer-1");assert.equal(active.jobs[0].customer,"Testklant");
 });
+
+import {prepareWorkshopSave,workshopStateSchema} from '../lib/workshop';
+test('executed unscheduled work can enter review and close without invented planning or extra checks',()=>{
+ const parsed=parse([{...job,date:'',employee:'',status:'Nieuw',requiredChecks:Array(10).fill(false)}]);if(!parsed.success)throw new Error('fixture');
+ const reviewed=applyWorkshopActivity(parsed.data.state,{...activity,action:'review',actualMinutes:120},'2026-12-02T10:00:00Z');
+ assert.equal(reviewed.jobs[0].status,'Werkbon-controle');assert.equal(reviewed.jobs[0].employee,'');assert.equal(reviewed.jobs[0].date,'');assert.equal(reviewed.jobs[0].updates?.at(-1)?.employeeName,'Jelle');
+ assert.equal(workshopStateSchema.safeParse(reviewed).success,true);
+ const closed=prepareWorkshopSave(reviewed,{...reviewed,jobs:reviewed.jobs.map(j=>({...j,status:'Afgerond'}))});assert.equal(workshopStateSchema.safeParse(closed).success,true);
+ assert.equal(closed.jobs[0].actualMinutes,120);assert.ok(closed.jobs[0].officeApprovedAt);
+ const required={...parsed.data.state,jobs:parsed.data.state.jobs.map(j=>({...j,requiredChecks:[true,...Array(9).fill(false)]}))};assert.throws(()=>applyWorkshopActivity(required,{...activity,action:'review'}),/controlepunten/);
+});

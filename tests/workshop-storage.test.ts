@@ -113,3 +113,13 @@ test('database grants no tablet or anonymous access to raw records or the save f
   }
  }finally{await db.close();}
 });
+
+test('legacy whitespace does not cause false edit conflicts when archiving or returning a work order',()=>{
+ const raw={...base,jobs:[{...job,transportRequired:false,customer:'Firma lettinga  ',machine:' Caterpillar · DP30K ',task:'Werk uitvoeren  '}]};
+ const validated={...raw,jobs:raw.jobs.map(j=>({...j,customer:j.customer.trim(),machine:j.machine.trim(),task:j.task.trim()}))};
+ const submitted={...validated,jobs:validated.jobs.map(j=>({...j,deletedAt:'2026-12-02T10:00:00Z'}))};
+ const merged=mergeWorkshopChanges(validated,submitted,raw);
+ assert.ok(merged.jobs[0].deletedAt);
+ const archived=prepareWorkshopSave(raw,merged);assert.ok(archived.jobs[0].deletedAt);assert.equal(archived.jobs[0].customer,raw.jobs[0].customer);
+ assert.throws(()=>mergeWorkshopChanges(validated,submitted,{...raw,jobs:[{...raw.jobs[0],notes:'Collega wijziging'}]}),WorkshopConflict);
+});

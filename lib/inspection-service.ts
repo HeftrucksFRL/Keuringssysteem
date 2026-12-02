@@ -2934,6 +2934,10 @@ export async function getRecentMachineSummaries(limit = 4) {
   });
 }
 
+export async function getRentalById(id:string){
+ if(hasSupabaseConfig()){const {data,error}=await createSupabaseAdmin().from('rentals').select('*').eq('id',id).maybeSingle();if(error)throw new Error('Verhuurbon laden mislukt.');return data?mapRentalRow(data):null;}
+ return (await listDemoData()).rentals.find(r=>r.id===id)||null;
+}
 export async function getRentals() {
   if (hasSupabaseConfig()) {
     const supabase = createSupabaseAdmin();
@@ -4678,6 +4682,7 @@ export async function createRental(input: {id?:string;machineId:string;customerI
   rentalPeriodSchema.parse(input);
   const rentalCustomer=await getCustomerById(input.customerId);
   if(!rentalCustomer||rentalCustomer.archivedAt)throw new Error('Kies een bestaande, actieve klant.');
+  const requestedTransport=rentalTransportSchema.parse(input.transport||{});input={...input,transport:{...requestedTransport,address:requestedTransport.address||[rentalCustomer.address,rentalCustomer.city].filter(Boolean).join(', '),contact:requestedTransport.contact||[rentalCustomer.contactName,rentalCustomer.phone].filter(Boolean).join(' · ')}};
   if (hasSupabaseConfig()) {
     const {data,error}=await createSupabaseAdmin().rpc('save_rental',{p_id:input.id||randomUUID(),p_action:'create',p_data:{machineId:input.machineId,customerId:input.customerId,startDate:input.startDate,endDate:input.endDate,price:input.price||'',transport:rentalTransportSchema.parse(input.transport||{})},p_expected_version:0});
     if(error||!data)throw new Error(error?.message||'Verhuur opslaan mislukt.');
