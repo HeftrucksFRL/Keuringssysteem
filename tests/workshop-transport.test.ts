@@ -63,3 +63,16 @@ test('legacy ready work orders become closed without inventing approvals, dates 
  const active={...job,id:'active',number:'WB-0002'};assert.equal(workshopSaveSchema.safeParse({version:1,state:{...legacy,jobs:[...legacy.jobs,active]}}).success,true);
  const dated=normalizeWorkshopTransports({...legacy,jobs:[{...legacy.jobs[0],officeApprovedAt:at}]});assert.equal(dated.jobs[0].completedAt,at);
 });
+
+import {transportPlanningIssue} from '../lib/workshop-transport';
+test('drop guidance distinguishes missing addresses from pending office approval',()=>{
+ const ready=approved(),ticket=ready.transports![0];
+ assert.match(transportPlanningIssue(ticket,ready.jobs)||'',/afleveradres/);
+ assert.equal(transportPlanningIssue({...ticket,address:'Klantadres'},ready.jobs),null);
+ assert.match(transportPlanningIssue({...ticket,pickup:'',address:''},ready.jobs)||'',/ophaaladres en afleveradres/);
+ const pending=normalizeWorkshopTransports(state);assert.match(transportPlanningIssue({...pending.transports![0],address:'Klantadres'},pending.jobs)||'',/kantoorcontrole/);
+ const rental={...ticket,id:'rental-collection-test',jobId:undefined,rentalId:'30000000-0000-0000-0000-000000000001',rentalLeg:'collection' as const,kind:'Verhuur ophalen' as const,pickup:'',address:'Eigen werkplaats'};
+ assert.match(transportPlanningIssue(rental,ready.jobs)||'',/ophaaladres/);
+ const corrected={...rental,pickup:'Klantadres'};assert.equal(transportPlanningIssue(corrected,ready.jobs),null);
+ const scheduled=moveTransportTicket({...ready,transports:[corrected]},corrected.id,{driver:'harm',date:'2026-12-03',position:0});assert.equal(scheduled.transports![0].driver,'harm');assert.equal(scheduled.transports![0].date,'2026-12-03');
+});

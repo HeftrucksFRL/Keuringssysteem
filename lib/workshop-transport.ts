@@ -5,6 +5,12 @@ export const transportTicketSchema=z.object({id:z.string().min(1).max(100),jobId
 export type TransportTicket=z.infer<typeof transportTicketSchema>;
 export const canDrive=(person:{role:string;canDrive?:boolean})=>person.role==="driver"||person.canDrive===true;
 export function transportRelease(ticket:TransportTicket,jobs:WorkshopJob[]){if(ticket.deletedAt)return {allowed:false,label:"Transportbon verwijderd"};if(!ticket.jobId)return {allowed:true,label:"Planbaar"};const job=jobs.find(j=>j.id===ticket.jobId);if(!job)return {allowed:false,label:"Werkbon ontbreekt"};if(job.deletedAt)return {allowed:false,label:'Werkbon in archiefbak'};if(job.status==='Geannuleerd')return {allowed:false,label:'Werkbon geannuleerd'};if(ticket.legacyReleased)return {allowed:true,label:"Bestaand vrijgegeven transport"};if(!["Afgerond","Klaar voor transport"].includes(job.status))return {allowed:false,label:job.status==="Werkbon-controle"?"Wacht op kantoorcontrole":"Voorbereiden · werkplaats bezig"};return {allowed:true,label:"Gecontroleerd · planbaar"};}
+export function transportPlanningIssue(ticket:TransportTicket,jobs:WorkshopJob[]){
+ const release=transportRelease(ticket,jobs);
+ if(!release.allowed)return release.label+' · open de werkbon en rond eerst de kantoorcontrole af.';
+ const missing=[!ticket.pickup.trim()?'ophaaladres':'',!ticket.address.trim()?'afleveradres':''].filter(Boolean);
+ return missing.length?'Vul eerst het '+missing.join(' en ')+' in.':null;
+}
 export function normalizeWorkshopTransports(state:WorkshopState):WorkshopState{
  const transports=[...(state.transports||[])].map(t=>({...t}));
  const byJob=new Map<string,TransportTicket>();for(const ticket of transports)if(ticket.jobId&&!byJob.has(ticket.jobId))byJob.set(ticket.jobId,ticket);

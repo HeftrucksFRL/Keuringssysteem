@@ -1,13 +1,13 @@
 "use client";
 
-import { normalizeWorkshopTransports,transportRelease,returnWorkshopJob,moveTransportTicket } from "@/lib/workshop-transport";
+import { normalizeWorkshopTransports,transportRelease,transportPlanningIssue,returnWorkshopJob,moveTransportTicket } from "@/lib/workshop-transport";
 import { prepareWorkshopSave,workshopDocumentDate,filterWorkshopDocuments } from "@/lib/workshop";
 import { isoWeek,dutchHolidays } from "@/lib/calendar";
 import { useEffect,useRef,useState } from "react";
 import {useRouter} from "next/navigation";
 import "@/modules/werkplaats/assets/planning.css";
 
-const workflow={documentDate:workshopDocumentDate,documents:filterWorkshopDocuments,normalize:normalizeWorkshopTransports,prepare:prepareWorkshopSave,release:transportRelease,returnJob:returnWorkshopJob,moveTransport:moveTransportTicket};
+const workflow={documentDate:workshopDocumentDate,documents:filterWorkshopDocuments,normalize:normalizeWorkshopTransports,prepare:prepareWorkshopSave,release:transportRelease,planningIssue:transportPlanningIssue,returnJob:returnWorkshopJob,moveTransport:moveTransportTicket};
 type MountOptions={onModeChange?:(mode:"workshop"|"driver")=>void;api?:string;initialMode?:string;workflow?:typeof workflow;calendar?:{isoWeek:typeof isoWeek;dutchHolidays:typeof dutchHolidays};readOnly:boolean;isActive:()=>boolean};
 declare global {interface Window {
   HFWorkshopMount?:(root:HTMLElement,options:MountOptions)=>Promise<(()=>void)|undefined>;
@@ -16,7 +16,7 @@ declare global {interface Window {
 function loadPlanner(){
   if(window.HFWorkshopMount)return Promise.resolve();
   if(!window.hfWorkshopScript)window.hfWorkshopScript=new Promise<void>((resolve,reject)=>{
-    const script=document.createElement('script');script.src='/werkplaats-preview/assets/planning.js?v=20261202-complete-transport-v15';script.async=true;
+    const script=document.createElement('script');script.src='/werkplaats-preview/assets/planning.js?v=20261202-transport-drop-guidance-v16';script.async=true;
     script.onload=()=>resolve();script.onerror=()=>{window.hfWorkshopScript=undefined;script.remove();reject(new Error('Werkplaatsplanning laden is niet gelukt.'));};document.head.appendChild(script);
   });
   return window.hfWorkshopScript;
