@@ -75,11 +75,11 @@ test("time validation rejects missing, negative, fractional and extreme time; re
 });
 
 test("work assignments need no machine and reject machine data",()=>{
- const assignment={...job,kind:"Werkopdracht",customer:"Algemeen",machine:"",serial:""};
+ const assignment={...job,kind:"Werkopdracht",customer:"Testklant",customerId:"customer-1",machine:"",serial:""};
  assert.equal(parse([assignment]).success,true);
  for(const field of ["machineId","machine","serial","internalNumber","hourReading"])assert.equal(parse([{...assignment,[field]:"machine-data"}]).success,false);
  assert.equal(parse([{...job,machine:""}]).success,false);
  const parsed=parse([assignment]);if(!parsed.success)throw new Error("fixture");
  const active=applyWorkshopActivity(parsed.data.state,activity);
- assert.equal(active.jobs[0].status,"Mee bezig");assert.equal(active.jobs[0].kind,"Werkopdracht");
+ assert.equal(active.jobs[0].status,"Mee bezig");assert.equal(active.jobs[0].kind,"Werkopdracht");assert.equal(active.jobs[0].customerId,"customer-1");assert.equal(active.jobs[0].customer,"Testklant");
 });
