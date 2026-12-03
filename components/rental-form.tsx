@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {useFormStatus} from 'react-dom';
 import {CustomerPicker} from './customer-picker';
+import {MachinePicker} from './machine-picker';
 import {getCsrfHeaders} from '@/lib/client-security';
 import {todayLocalIso} from '@/lib/utils';
 import type {CustomerRecord,MachineRecord,RentalRecord} from '@/lib/domain';
@@ -40,7 +41,7 @@ export function RentalForm({customers,stockMachines,defaultMachineId='',returnTo
  }
  return <><form action={createRentalAction} className="rental-form">
   <input type="hidden" name="requestId" value={requestId}/><input type="hidden" name="returnTo" value={returnTo}/>
-  <div className="form-grid-wide"><label>Voorraadmachine<select name="machineId" required defaultValue={defaultMachineId}><option value="" disabled>Kies een machine uit de voorraad</option>{stockMachines.map(machine=><option key={machine.id} value={machine.id}>{machine.internalNumber||machine.machineNumber} · {machine.brand} {machine.model}</option>)}</select></label>
+  <div className="form-grid-wide"><MachinePicker machines={stockMachines} name="machineId" label="Voorraadmachine" placeholder="Zoek een voorraadmachine op merk, type of nummer" defaultMachineId={defaultMachineId} required searchOnly/>
    <CustomerPicker key={selected} customers={customerList} defaultCustomerId={selected} label="Verhuren aan klant" required/>
    <button type="button" className="button-secondary" onClick={()=>dialog.current?.showModal()}>＋ Nieuwe klant</button>
    <RentalPeriodFields/><label>Prijs<input name="price" placeholder="Bijv. EUR 350 totaal"/></label>
