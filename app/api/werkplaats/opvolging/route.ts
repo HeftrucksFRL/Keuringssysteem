@@ -7,17 +7,39 @@ import {validateOrigin,validateCsrf,applyRateLimit} from '@/lib/security';
 import {readWorkshopState,saveWorkshopState,WorkshopConflict} from '@/lib/workshop-storage';
 import {followUpRole,followUpDue,pendingReplanning,updateFollowUp} from '@/lib/workshop-follow-up';
 import {workshopStateSchema} from '@/lib/workshop';
+import {rentalPurpose,type RentalTransport} from '@/lib/rental';
 export const dynamic='force-dynamic';
 const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
 const client=()=>createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.SUPABASE_SERVICE_ROLE_KEY!,{auth:{persistSession:false,autoRefreshToken:false}});
 const input=z.object({jobId:z.string().min(1).max(80),action:z.enum(['snooze','request','planned']),days:z.number().int().min(1).max(365).optional(),note:z.string().trim().max(1000).optional()}).strict();
+type CompletedRentalRow={
+ id:string;
+ end_date:string;
+ transport:RentalTransport|null;
+ customers:{company_name:string}|null;
+ machines:{brand:string;model:string}|null;
+};
+async function completedRentals(db:ReturnType<typeof client>){
+ const {data,error}=await db.from('rentals')
+  .select('id,end_date,transport,customers(company_name),machines(brand,model)')
+  .eq('status','completed').order('updated_at',{ascending:false}).order('id').returns<CompletedRentalRow[]>();
+ if(error)throw error;
+ return data.map(rental=>({
+  id:rental.id,
+  endDate:rental.end_date,
+  purpose:rentalPurpose({transport:rental.transport||undefined}),
+  customer:rental.customers?.company_name||'Klant onbekend',
+  machine:[rental.machines?.brand,rental.machines?.model].filter(Boolean).join(' ')
+ }));
+}
 export async function GET(){
  try{
   const user=await getCurrentUser(),role=!isWorkshopViewer(user)&&followUpRole(user?.email);
   if(!role)return json({role:null,jobs:[],count:0});
-  const {state}=await readWorkshopState(client());
+  const db=client();
+  const [{state},rentals]=await Promise.all([readWorkshopState(db),role==='office'?completedRentals(db):[]]);
   const jobs=state.jobs.filter(j=>role==='planner'?pendingReplanning(j):followUpDue(j));
-  return json({role,jobs,replanning:state.jobs.filter(pendingReplanning),count:jobs.length,completed:state.jobs.filter(j=>!j.deletedAt&&['Afgerond','Klaar voor transport'].includes(j.status))});
+  return json({role,jobs,replanning:state.jobs.filter(pendingReplanning),count:jobs.length,completed:state.jobs.filter(j=>!j.deletedAt&&['Afgerond','Klaar voor transport'].includes(j.status)),rentals});
  }catch{return json({message:'Werkbonopvolging kon niet worden geladen.'},503);}
 }
 export async function POST(request:NextRequest){

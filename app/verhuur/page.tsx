@@ -249,7 +249,7 @@ export default async function RentalsPage({
                                         Klant
                                       </Link>
                                     </div>
-                                    {phase!=='completed'&&<div className="rental-details"><details><summary>Periode & transport bewerken</summary><RentalDetailsForm rental={rental}/><Link href="/planning/transport" className="button-secondary">Transportplanning openen</Link></details><details><summary>Verhuur afsluiten</summary><RentalCompletionForm rental={rental}/></details></div>}
+                                    {phase!=='completed'&&<div className="rental-details"><details><summary>Periode & transport bewerken</summary><RentalDetailsForm rental={rental}/><Link href="/planning/transport" className="button-secondary">Transportplanning openen</Link></details><details><summary>{rentalPurpose(rental)} afsluiten</summary><RentalCompletionForm rental={rental}/></details></div>}
                                   </div>
                                 );
                               })}
