@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {readFile} from 'node:fs/promises';
 import {rentalPeriodSchema,rentalPeriodsOverlap,rentalPhase,validateRentalCompletion} from '../lib/rental';
-import {normalizeWorkshopTransports} from '../lib/workshop-transport';
+import {deleteTransportTicket,normalizeWorkshopTransports,transportTicketSchema,type TransportTicket} from '../lib/workshop-transport';
 import {prepareWorkshopSave,type WorkshopState} from '../lib/workshop';
 const machine='10000000-0000-0000-0000-000000000001',owner='20000000-0000-0000-0000-000000000001',customer='20000000-0000-0000-0000-000000000002',id='30000000-0000-0000-0000-000000000001';
 async function database(){const db=new PGlite();await db.exec(`
@@ -72,9 +72,29 @@ test('rental and two optional transport tickets commit together; stale edits can
   await assert.rejects(save(db,'complete',{endDate:'2026-11-20'},1),/ophaaltransport/);
   await save(db,'update',input({...transport,delivery:false}),1);
   assert.equal((await db.query("select * from workshop_transports where data->>'deletedAt' is null")).rows.length,1);
+  const archived=(await db.query<{data:unknown}>("select data from workshop_transports where data->>'deletedAt' is not null")).rows[0].data;
+  assert.equal(transportTicketSchema.safeParse(archived).success,true);
   await db.exec("update workshop_transports set data=data||'{\"state\":\"Afgeleverd\",\"confirmation\":\"Terug in werkplaats\"}' where data->>'rentalLeg'='collection'");
   await save(db,'complete',{endDate:'2026-11-20'},2);
   assert.equal((await db.query<{status:string}>("select status from rentals")).rows[0].status,'completed');
+ }finally{await db.close();}
+});
+
+test('isolated transport deletion clears a malformed rental pickup and permits closing the rental',async()=>{
+ const db=await database();try{
+  await save(db,'create',input({delivery:true,collection:true,address:'Klantadres'}));
+  const {rows:[{data:pickup}]}=await db.query<{data:TransportTicket}>(`
+    update workshop_transports
+    set data=data||'{"date":"Invalid Date","appointmentTime":"invalid","driver":"unknown","state":"Onderweg"}'
+    where data->>'rentalLeg'='collection' returning data`);
+  const previous={employees:[],jobs:[],transports:[pickup]};
+  await assert.rejects(save(db,'complete',{endDate:'2026-11-20'},1),/ophaaltransport/);
+  const next=deleteTransportTicket(previous,pickup.id);
+  await db.query('select save_workshop_changes($1,$2,null)',[JSON.stringify(previous),JSON.stringify(next)]);
+  assert.equal(transportTicketSchema.safeParse(next.transports?.[0]).success,true);
+  assert.equal(next.transports?.[0].state,'Onderweg');
+  assert.equal((await db.query("select id from workshop_transports where data->>'deletedAt' is null")).rows.length,1);
+  assert.equal((await save(db,'complete',{endDate:'2026-11-20'},1)).status,'completed');
  }finally{await db.close();}
 });
 

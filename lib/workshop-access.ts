@@ -18,6 +18,7 @@ export function workshopViewerRequestAllowed(path: string, method: string) {
   if(path === "/api/werkplaats/print")return ["GET","HEAD","POST"].includes(method);
   if(path === "/api/werkplaats/werkbon")return method==="POST";
   if(path === "/api/werkplaats/bestellingen")return ["GET","HEAD","POST"].includes(method);
+  if (method === "DELETE" && path === "/api/werkplaats") return true;
   if (method === "DELETE" && path === "/api/werkplaats/session") return true;
   if (method !== "GET" && method !== "HEAD") return false;
   return path === "/werkplaats" || path === "/werkplaats/bestellingen" || path === "/werkplaats/werkbon/print" || path === "/api/werkplaats" ||

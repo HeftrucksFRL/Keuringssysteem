@@ -38,3 +38,8 @@ test("tablet may post limited work updates but cannot change planning",()=>{
  assert.equal(workshopViewerRequestAllowed("/api/werkplaats/werkbon","POST"),true);
  for(const method of ["GET","PUT","PATCH","DELETE"])assert.equal(workshopViewerRequestAllowed("/api/werkplaats/werkbon",method),false);
 });
+
+test("tablet can delete a transport ticket without permission to save the planning",()=>{
+ assert.equal(workshopViewerRequestAllowed("/api/werkplaats","DELETE"),true);
+ assert.equal(workshopViewerRequestAllowed("/api/werkplaats","PUT"),false);
+});

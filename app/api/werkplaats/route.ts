@@ -8,9 +8,10 @@ import {workshopMachineSnapshot,workshopHourReadingChange} from '@/lib/workshop-
 import type { WorkshopState } from "@/lib/workshop";
 import { prepareWorkshopSave,workshopSaveSchema } from "@/lib/workshop";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
-import { normalizeWorkshopTransports } from "@/lib/workshop-transport";
+import { deleteTransportTicket, normalizeWorkshopTransports, type TransportTicket } from "@/lib/workshop-transport";
 import { isWorkshopViewer,canManageWorkshopTablet } from "@/lib/workshop-access";
 import { mergeWorkshopChanges, readWorkshopState, saveWorkshopState, sameRecord, WorkshopConflict } from "@/lib/workshop-storage";
+import { z } from "zod";
 
 import {isRentalStockCustomer} from "@/lib/stock-customer";
 export const dynamic = "force-dynamic";
@@ -107,4 +108,31 @@ export async function PUT(request: NextRequest) {
     }
     return json(await saveWorkshopState(client,previous,state,user!.id,[...machineChanges.values()]));
   } catch(e) {return json({message:e instanceof Error?e.message:"Werkbon opslaan mislukt. Er zijn geen gedeeltelijke wijzigingen opgeslagen."},e instanceof WorkshopConflict?409:400);}
+}
+
+const transportDeletionSchema = z.object({ id: z.string().min(1).max(100) }).strict();
+export async function DELETE(request: NextRequest) {
+  try {
+    if (!hasSupabaseConfig()) return json({ message: "Gedeelde opslag is niet ingesteld." }, 503);
+    const user = await requireUser();
+    if (!user) return json({ message: "Log opnieuw in om de transportbon te verwijderen." }, 401);
+    const securityError = validateOrigin(request) || validateCsrf(request);
+    if (securityError) return json({ message: securityError }, 403);
+    const limited = applyRateLimit(request, "workshop-transport-delete", 120);
+    if (limited) return json({ message: limited }, 429);
+    const parsed = transportDeletionSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return json({ message: "Kies een transportbon om te verwijderen." }, 400);
+    const client = admin();
+    const { data, error } = await client.from("workshop_transports").select("data").eq("id", parsed.data.id).maybeSingle();
+    if (error) return json({ message: "De transportbon kon niet worden geladen." }, 503);
+    if (!data) return json({ message: "Transportbon niet gevonden." }, 404);
+    // Archive only the selected row so invalid dates in the planning payload cannot block deletion.
+    const previous: WorkshopState = { employees: [], jobs: [], transports: [data.data as TransportTicket] };
+    const next = deleteTransportTicket(previous, parsed.data.id);
+    return json(next === previous
+      ? await readWorkshopState(client)
+      : await saveWorkshopState(client, previous, next, user.id));
+  } catch (error) {
+    return json({ message: error instanceof Error ? error.message : "Transportbon verwijderen is niet gelukt." }, error instanceof WorkshopConflict ? 409 : 400);
+  }
 }

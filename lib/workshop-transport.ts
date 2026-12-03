@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { WorkshopJob,WorkshopState } from "@/lib/workshop";
+const appointmentTime=z.union([z.literal(""),z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]);
 const date=z.union([z.literal(""),z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(s=>{const d=new Date(s+"T00:00:00Z");return !isNaN(d.getTime())&&d.toISOString().slice(0,10)===s;})]);
-export const transportTicketSchema=z.object({id:z.string().min(1).max(100),jobId:z.string().max(80).optional(),rentalId:z.string().uuid().optional(),rentalLeg:z.enum(["delivery","collection"]).optional(),kind:z.enum(["Werkbon","Inkoop ophalen","Overig","Verhuur brengen","Verhuur ophalen"]),title:z.string().trim().min(1).max(300),customer:z.string().max(180),machine:z.string().max(300),pickup:z.string().max(6000),address:z.string().max(6000),contact:z.string().max(6000),instructions:z.string().max(6000),driver:z.string().max(80),date,appointmentTime:z.union([z.literal(""),z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]),position:z.number().int().min(0).max(1000000),state:z.enum(["Nieuw","Gepland","Onderweg","Afgeleverd"]),confirmation:z.string().max(6000),legacyReleased:z.boolean().optional(),deletedAt:z.string().datetime().optional()}).strict();
+export const transportTicketSchema=z.object({id:z.string().min(1).max(100),jobId:z.string().max(80).optional(),rentalId:z.string().uuid().optional(),rentalLeg:z.enum(["delivery","collection"]).optional(),kind:z.enum(["Werkbon","Inkoop ophalen","Overig","Verhuur brengen","Verhuur ophalen"]),title:z.string().trim().min(1).max(300),customer:z.string().max(180),machine:z.string().max(300),pickup:z.string().max(6000),address:z.string().max(6000),contact:z.string().max(6000),instructions:z.string().max(6000),driver:z.string().max(80),date,appointmentTime,position:z.number().int().min(0).max(1000000),state:z.enum(["Nieuw","Gepland","Onderweg","Afgeleverd"]),confirmation:z.string().max(6000),legacyReleased:z.boolean().optional(),deletedAt:z.string().datetime({offset:true}).optional()}).strict();
 export type TransportTicket=z.infer<typeof transportTicketSchema>;
 export const canDrive=(person:{role:string;canDrive?:boolean})=>person.role==="driver"||person.canDrive===true;
 export function transportRelease(ticket:TransportTicket,jobs:WorkshopJob[]){if(ticket.deletedAt)return {allowed:false,label:"Transportbon verwijderd"};if(!ticket.jobId)return {allowed:true,label:"Planbaar"};const job=jobs.find(j=>j.id===ticket.jobId);if(!job)return {allowed:false,label:"Werkbon ontbreekt"};if(job.deletedAt)return {allowed:false,label:'Werkbon in archiefbak'};if(job.status==='Geannuleerd')return {allowed:false,label:'Werkbon geannuleerd'};if(ticket.legacyReleased)return {allowed:true,label:"Bestaand vrijgegeven transport"};if(!["Afgerond","Klaar voor transport"].includes(job.status))return {allowed:false,label:job.status==="Werkbon-controle"?"Wacht op kantoorcontrole":"Voorbereiden · werkplaats bezig"};return {allowed:true,label:"Gecontroleerd · planbaar"};}
@@ -40,5 +41,8 @@ export function moveTransportTicket(state:WorkshopState,id:string,destination:{d
 
 export function deleteTransportTicket(state:WorkshopState,id:string,at=new Date().toISOString()):WorkshopState{
  const ticket=state.transports?.find(t=>t.id===id);if(!ticket||ticket.deletedAt)return state;
- return {...state,transports:state.transports!.map(t=>t.id===id?{...t,deletedAt:at}:t)};
+ const removed={...ticket,deletedAt:at,
+   date:date.safeParse(ticket.date).success?ticket.date:"",
+   appointmentTime:appointmentTime.safeParse(ticket.appointmentTime).success?ticket.appointmentTime:""};
+ return {...state,transports:state.transports!.map(t=>t.id===id?removed:t)};
 }

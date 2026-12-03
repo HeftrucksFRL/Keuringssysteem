@@ -206,13 +206,16 @@
       return '<button type="button" data-transport="'+esc(ticket.id)+'" class="hf-job hf-transport-card '+(!release.allowed?'hf-transport-blocked':'')+' '+(ticket.state==='Afgeleverd'?'hf-done':'')+'" aria-label="Open transport '+esc(summary)+'" title="'+esc(summary)+'"><span class="hf-job-line"><strong>'+esc(ticket.title)+'</strong>'+(ticket.appointmentTime?'<span> · Afspraak '+esc(ticket.appointmentTime)+'</span>':'')+'</span><small>'+esc(ticket.driver?ticket.state:planningIssue(ticket)||release.label)+'</small></button>';
     }
     function transportBoardHtml(days,people,tickets){
-      const unplanned=tickets.filter(t=>!t.driver&&!t.date);
+      const unplanned=tickets.filter(t=>{
+        const date=new Date(t.date+'T00:00:00Z');
+        return !state.employees.some(e=>e.id===t.driver&&isDriver(e))||!Number.isFinite(+date)||date.toISOString().slice(0,10)!==t.date;
+      });
       return '<div data-transport-board>'+`<section class="hf-backlog"><h2>Transportvergaarbakken</h2><div class="hf-pools">${['Werkbonnen / afleveringen','Verhuur / brengen & ophalen','Inkoop / losse transporten'].map((label,index)=>'<section><h3>'+label+'</h3><div class="hf-backlog-cards" data-pool="'+(['transport-workshop','transport-rental','transport-purchase'][index])+'">'+(unplanned.filter(t=>(t.jobId?0:t.rentalId?1:2)===index).map(transportCard).join('')||'<p>Geen transportbonnen.</p>')+'</div></section>').join('')}</div></section>
       <div class="hf-agenda-wrap"><div class="hf-agenda" style="--hf-rows:${people.length}"><div class="hf-corner">Chauffeur</div>${days.map(dayHeading).join('')}${people.map(person=>'<div class="hf-person" data-employee="'+person.id+'" draggable="'+canEdit+'" tabindex="0"><strong>'+esc(person.name)+'</strong></div>'+days.map(date=>'<section class="hf-cell" data-planning-kind="transport" data-person="'+person.id+'" data-date="'+date+'" aria-label="'+esc(person.name)+' '+date+'">'+tickets.filter(t=>t.driver===person.id&&t.date===date).sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)).map(transportCard).join('')+(canEdit?'<button class="hf-add" data-create-transport-date="'+date+'" data-create-transport-person="'+person.id+'">＋ Transport</button>':'')+'</section>').join('')).join('')}</div></div>${!people.length?'<p>Voeg Harm of een andere chauffeur toe via Medewerkers. Een monteur kan daar ook als chauffeur beschikbaar worden gemaakt.</p>':''}`+'</div>';
     }
     function renderTransport(viewRoot,days,people){
       const matches=t=>[t.title,t.customer,t.machine,t.pickup,t.address,t.instructions].join(' ').toLowerCase().includes(search.toLowerCase());
-      const tickets=(state.transports||[]).filter(t=>!t.deletedAt&&matches(t)),unplanned=tickets.filter(t=>!t.driver&&!t.date);
+      const tickets=(state.transports||[]).filter(t=>!t.deletedAt&&matches(t));
       viewRoot.innerHTML=`<div class="hf-banner">${demo?'PROEFVERSIE · Alleen in deze browser opgeslagen':'TRANSPORT · Gedeelde planning'}<span>Plannen op dag en volgorde</span></div><header class="hf-heading"><div><div class="hf-eyebrow">HEFTRUCKS FRIESLAND</div><h1>Transportplanning</h1><p>Bereid transport voor en sleep vrijgegeven bonnen naar een chauffeur en dag.</p></div>${canEdit?'<button class="hf-primary" data-action="new-transport">＋ Losse transportbon</button>':''}</header>
       <div class="hf-toolbar"><div class="hf-tabs"><button data-action="workshop">▦ Werkplaatsplanning</button><button aria-pressed="true" data-action="driver">▰ Transportplanning</button></div><div class="hf-tools">${mode==='driver'?'<button data-action="print-trips">Ritlijst afdrukken</button><button data-share-trips>Ritlijst kopiëren / WhatsApp</button>':''}${demo?'':'<button data-action="refresh">Vernieuwen</button>'}${canEdit?'<button data-action="employees">Medewerkers</button>':''}<input id="hf-search" aria-label="Zoek transportbonnen" placeholder="Zoek transport, klant, adres…" value="${esc(search)}"><select id="hf-person" aria-label="Filter chauffeur"><option value="">Alle chauffeurs</option>${options(state.employees.filter(isDriver),filter)}</select></div></div>
       <div class="hf-weekbar"><div><button data-action="today">Deze week</button></div><h2>Week ${calendar.isoWeek(week).week} · ${pretty(days[0])} – ${pretty(days[6])}</h2><p>De volgorde in het dagvak is de ritvolgorde. Een afgesproken tijd is alleen een extra aanwijzing.</p></div><p role="status" class="hf-message">${esc(message)}</p>
@@ -241,16 +244,43 @@
         }
       }catch(error){message=error.message;render();dialog('<h2>Transport niet ingepland</h2><p role="alert">'+esc(message)+'</p><button data-close>Sluiten</button>');}
     }
+    function bindTransportDeletion(d,ticket){
+      const button=d.querySelector('[data-delete-transport]');
+      if(!button)return;
+      button.onclick=async()=>{
+        if(busy||!window.confirm('Transportbon verwijderen? De bon verdwijnt uit de planning en de transportbak.'))return;
+        busy=true;
+        button.disabled=true;
+        try{
+          if(demo){
+            const next={...state,transports:state.transports.map(t=>t.id===ticket.id?{...t,deletedAt:new Date().toISOString()}:t)};
+            localStorage.setItem(storageKey,JSON.stringify(next));
+            state=next;
+          }else{
+            const result=await request('DELETE',{id:ticket.id});
+            state=workflow.normalize(result.state);
+            version=result.version;
+          }
+          baseState=structuredClone(state);
+          message='Transportbon verwijderd';
+          d.close();
+          render();
+        }catch(error){
+          d.querySelector('.hf-form-error').textContent=error.message;
+          button.disabled=false;
+        }finally{busy=false;}
+      };
+    }
     function transportEdit(existing,preset={},notice=''){
       if(existing?.deletedAt){const d=dialog('<h2>Transportbon verwijderd</h2><p>Deze bon staat niet meer in de planning of transportbakken. De gekoppelde werkbon blijft bewaard.</p>'+(canEdit?'<button data-restore-transport>Transportbon terugzetten</button>':'')+'<button data-close>Sluiten</button>');const restore=d.querySelector('[data-restore-transport]');if(restore)restore.onclick=async()=>{if(busy)return;restore.disabled=true;const restored={...existing,deletedAt:undefined,driver:'',date:'',state:'Nieuw'};if(await commit({...state,transports:state.transports.map(t=>t.id===existing.id?restored:t)})){d.close();transportEdit(state.transports.find(t=>t.id===existing.id));}else{restore.disabled=false;const error=document.createElement('p');error.setAttribute('role','alert');error.textContent=message;d.appendChild(error);}};return;}
 
       if(!existing&&!canEdit)return;
       const ticket={id:uid(),kind:'Inkoop ophalen',title:'',customer:'',machine:'',pickup:'',address:'Eigen werkplaats',contact:'',instructions:'',driver:'',date:'',appointmentTime:'',position:0,state:'Nieuw',confirmation:'',...existing,...preset},release=workflow.release(ticket,state.jobs);
-      if(!canEdit){const d=dialog('<h2>'+esc(ticket.title)+'</h2><p><strong>'+esc(release.label)+'</strong></p><p>'+esc(ticket.customer)+' · '+esc(ticket.machine)+'</p><h3>Ophalen</h3><p>'+esc(ticket.pickup)+'</p><h3>Afleveren</h3><p>'+esc(ticket.address)+'</p><p>Contact: '+esc(ticket.contact)+'</p><p>Afgesproken tijd: '+esc(ticket.appointmentTime||'Geen vaste tijd')+'</p><p class="hf-readable">'+esc(ticket.instructions)+'</p><button data-print-transport>Transportbon afdrukken</button><button data-close>Sluiten</button>');d.querySelector('[data-print-transport]').onclick=()=>printTransportTicket(ticket);return;}
+      if(!canEdit){const d=dialog('<h2>'+esc(ticket.title)+'</h2><p><strong>'+esc(release.label)+'</strong></p><p>'+esc(ticket.customer)+' · '+esc(ticket.machine)+'</p><h3>Ophalen</h3><p>'+esc(ticket.pickup)+'</p><h3>Afleveren</h3><p>'+esc(ticket.address)+'</p><p>Contact: '+esc(ticket.contact)+'</p><p>Afgesproken tijd: '+esc(ticket.appointmentTime||'Geen vaste tijd')+'</p><p class="hf-readable">'+esc(ticket.instructions)+'</p><p class="hf-form-error" role="alert"></p><button data-delete-transport>Transportbon verwijderen</button><button data-print-transport>Transportbon afdrukken</button><button data-close>Sluiten</button>');d.querySelector('[data-print-transport]').onclick=()=>printTransportTicket(ticket);bindTransportDeletion(d,ticket);return;}
       const d=dialog(`<h2>${existing?'Transportbon':'Nieuwe transportbon'}</h2><p class="hf-release ${release.allowed?'is-ready':''}">${esc(release.label)}</p><form class="hf-transport-form"><div class="hf-fields">${field('Omschrijving','title',ticket.title,'text','required maxlength="300" '+((ticket.jobId||ticket.rentalId)?'readonly':''))}${!existing?'<label>Soort transport<select name="kind">'+options(['Inkoop ophalen','Overig'],ticket.kind)+'</select></label>':''}${field('Klant / leverancier','customer',ticket.customer,'text',(ticket.jobId||ticket.rentalId)?'readonly':'')}${field('Machine','machine',ticket.machine,'text',(ticket.jobId||ticket.rentalId)?'readonly':'')}${field('Ophaaladres','pickup',ticket.pickup)}${field('Afleveradres','address',ticket.address)}${field('Contactpersoon / telefoon','contact',ticket.contact)}<label>Chauffeur<select name="driver"><option value="">Nog niet inplannen</option>${options(state.employees.filter(isDriver),ticket.driver)}</select></label>${field('Transportdatum','date',ticket.date,'date')}${field('Afgesproken tijd (optioneel)','appointmentTime',ticket.appointmentTime,'time')}<label>Status<select name="state">${options(['Nieuw','Gepland','Onderweg','Afgeleverd'],ticket.state)}</select></label></div><label>Voorbereiding / laad- en afleverinstructies<textarea name="instructions" rows="5" maxlength="6000">${esc(ticket.instructions)}</textarea></label><label>Afleverbevestiging<textarea name="confirmation" rows="2" maxlength="6000">${esc(ticket.confirmation)}</textarea></label>${!release.allowed?'<p>Voorbereiding kan al worden opgeslagen. Inplannen kan pas na de laatste controle.</p>':''}<p class="hf-form-error" role="alert"></p><div class="hf-form-actions">${ticket.jobId?'<button type="button" data-open-linked-job>Werkbon openen</button>':''}${ticket.rentalId?'<a href="/verhuur?phase=all#rental-'+esc(ticket.rentalId)+'">Verhuur openen</a>':''}${existing?'<button type="button" data-delete-transport>Transportbon verwijderen</button><button type="button" data-print-transport>Transportbon afdrukken</button>':''}<button type="button" data-close>Sluiten</button><button type="submit" class="hf-primary">Transportbon opslaan</button></div></form>`);
       if(notice){const warning=document.createElement('p');warning.className='hf-transport-notice';warning.setAttribute('role','alert');warning.textContent=notice;d.querySelector('form').before(warning);}
       const open=d.querySelector('[data-open-linked-job]');if(open)open.onclick=()=>{const job=state.jobs.find(j=>j.id===ticket.jobId);if(job){d.close();viewJob(job);}};
-      const remove=d.querySelector('[data-delete-transport]');if(remove)remove.onclick=async()=>{if(busy||!canEdit)return;if(!window.confirm('Transportbon verwijderen? De bon verdwijnt uit de planning en transportbakken. Een gekoppelde werkbon blijft bewaard.'))return;remove.disabled=true;const next={...state,transports:state.transports.map(t=>t.id===ticket.id?{...t,deletedAt:new Date().toISOString()}:t)};if(await commit(next)){message='Transportbon verwijderd';d.close();render();}else{remove.disabled=false;d.querySelector('.hf-form-error').textContent=message;}};
+      bindTransportDeletion(d,ticket);
       const print=d.querySelector('[data-print-transport]');if(print)print.onclick=()=>printTransportTicket(ticket);
       const form=d.querySelector('form');form.onsubmit=async e=>{e.preventDefault();if(busy)return;const f=new FormData(form),val=n=>String(f.get(n)||'').trim(),updated={...ticket,title:val('title'),kind:existing?ticket.kind:val('kind'),customer:val('customer'),machine:val('machine'),pickup:val('pickup'),address:val('address'),contact:val('contact'),driver:val('driver'),date:val('date'),appointmentTime:val('appointmentTime'),state:val('state'),instructions:val('instructions'),confirmation:val('confirmation')};if(updated.driver&&updated.date&&updated.state==='Nieuw')updated.state='Gepland';if(!updated.driver&&!updated.date)updated.state='Nieuw';if(updated.driver!==ticket.driver||updated.date!==ticket.date)updated.position=Math.max(0,...state.transports.filter(t=>t.driver===updated.driver&&t.date===updated.date).map(t=>t.position+1));const button=form.querySelector('[type=submit]');button.disabled=true;if(await commit({...state,transports:existing?state.transports.map(t=>t.id===ticket.id?updated:t):[...state.transports,updated]}))d.close();else{button.disabled=false;d.querySelector('.hf-form-error').textContent=message;}};
     }
