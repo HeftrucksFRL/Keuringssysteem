@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { workshopSaveSchema } from "../lib/workshop";
 
-const employees=[{id:"mechanic",name:"Jelle",role:"mechanic"},{id:"driver",name:"Age",role:"driver"}];
+const employees:WorkshopState["employees"]=[{id:"mechanic",name:"Jelle",role:"mechanic"},{id:"driver",name:"Age",role:"driver"}];
 const job={id:"one",number:"WB-0001",customer:"Klant",machine:"Machine",serial:"123",task:"Onderhoud",notes:"",employee:"mechanic",date:"2026-11-12",time:"08:00",duration:120,status:"Ingepland",checks:[false,false,false],transport:null};
 const parse=(jobs: unknown[])=>workshopSaveSchema.safeParse({version:0,state:{employees,jobs}});
 test("workshop enforces employee references, real dates, and complete ready checks",()=>{
@@ -16,6 +16,22 @@ test("workshop rejects overlaps, permits back-to-back jobs, and rejects duplicat
   assert.equal(parse([job,{...job,id:"two",number:"WB-0002",time:"09:00"}]).success,false);
   assert.equal(parse([job,{...job,id:"two",number:"WB-0002",time:"10:00"}]).success,true);
   assert.equal(parse([job,{...job,id:"two",time:"10:00"}]).success,false);
+});
+test("Age and Renze can save new general and stock jobs before scheduling",()=>{
+  for(const approvedBy of ["Age","Renze"]){
+    for(const kind of ["Klantreparatie","Voorraadtruck"]){
+      const newJob={...job,kind,status:"Nieuw",employee:"",date:"",transportRequired:true};
+      const {state}=workshopSaveSchema.parse({version:0,state:{employees,jobs:[newJob]},baseState:{employees,jobs:[]}});
+      const saved=prepareWorkshopSave({employees,jobs:[]},state,undefined,{canApprove:true,approvedBy});
+      assert.equal(saved.jobs[0].kind,kind);
+      assert.equal(saved.jobs[0].status,"Nieuw");
+      assert.equal(saved.jobs[0].employee,"");
+      assert.equal(saved.jobs[0].date,"");
+      assert.equal(saved.transports?.[0].driver,"");
+      assert.equal(saved.transports?.[0].date,"");
+      assert.equal(parse([{...newJob,date:job.date}]).success,false);
+    }
+  }
 });
 test("transport requires a ready machine, assigned chauffeur, full addresses and delivery confirmation",()=>{
   const transport={driver:"driver",date:"2026-11-13",time:"08:00",duration:60,pickup:"Werkplaats",address:"Klantadres",contact:"Klant 0612345678",instructions:"Lader mee",state:"Gepland",confirmation:""};
